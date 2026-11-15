@@ -1,12 +1,12 @@
 import { expect, test, vi } from 'vitest'
 
+import { RemoteFile } from '../src/index.ts'
 import {
   constantMockFetch,
   rangeMockFetch,
   toString,
   wholeFileMockFetch,
 } from './helpers.ts'
-import { RemoteFile } from '../src/index.ts'
 
 import type { FilehandleOptions } from '../src/index.ts'
 

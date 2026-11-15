@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
-import { toString } from './helpers.ts'
 import { LocalFile } from '../src/index.ts'
+import { toString } from './helpers.ts'
 
 import type { FileHandle } from 'fs/promises'
 

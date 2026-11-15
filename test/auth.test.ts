@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { createResponse, toString } from './helpers.ts'
 import { RemoteFile } from '../src/index.ts'
+import { createResponse, toString } from './helpers.ts'
 
 // Mock implementation for fetch
 let mockFetch: (input: RequestInfo, init?: RequestInit) => Promise<Response>
