@@ -1,3 +1,9 @@
+## [2.7.0](https://github.com/GMOD/generic-filehandle2/compare/v2.6.0...v2.7.0) (2026-12-04)
+
+### Features
+
+- RemoteFile revalidates with the server by default (cache: 'no-cache') ([ee366dd](https://github.com/GMOD/generic-filehandle2/commit/ee366ddccbd674f4fd139cc8e0705ccc1d7711f0))
+
 ## [2.6.0](https://github.com/GMOD/generic-filehandle2/compare/v2.5.1...v2.6.0) (2026-12-04)
 
 ### Bug Fixes
