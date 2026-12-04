@@ -1,3 +1,28 @@
+## [2.6.0](https://github.com/GMOD/generic-filehandle2/compare/v2.5.1...v2.6.0) (2026-12-04)
+
+### Bug Fixes
+
+- A range request answered with the whole file is asked again past the browser cache ([a8a7a75](https://github.com/GMOD/generic-filehandle2/commit/a8a7a75288e1cd1f7f7487fef453ea7918d51829))
+
+### Chores
+
+- Drop persisted checkout credentials and the publish job's cache ([aee622f](https://github.com/GMOD/generic-filehandle2/commit/aee622f13c3e81ed9624c1dd91b4d443972793f6))
+
+### Documentation
+
+- Trusted publishing adds provenance without a --provenance flag ([a83de55](https://github.com/GMOD/generic-filehandle2/commit/a83de55868404dc3b42785d54d624831b69a69e0))
+
+### Other Changes
+
+- Rewrite AI-writing tropes in CLAUDE.md, README and docs ([8923e91](https://github.com/GMOD/generic-filehandle2/commit/8923e91c45000744f68a6c76b933848f068752e5))
+- Restore claims changed by the tropes rewrite ([8f0995e](https://github.com/GMOD/generic-filehandle2/commit/8f0995e11e38b57e14e2a04ef09b547dd08c5f85))
+- Fold short verdict sentences into their neighbours ([725d436](https://github.com/GMOD/generic-filehandle2/commit/725d4360a20028471c8d1df03c23834b4491b5e9))
+- Restore wording the tropes rewrite changed without a trope ([a764c3c](https://github.com/GMOD/generic-filehandle2/commit/a764c3c2ae37c5509eccc8f1d6abb92b52c361a4))
+- Trim README and docs wordiness ([85789c7](https://github.com/GMOD/generic-filehandle2/commit/85789c76847381b2a3ca46b880c471d8ed283f03))
+- Bump deps, drop unused dev deps and stale ignores ([992e910](https://github.com/GMOD/generic-filehandle2/commit/992e91077a3fa8994264eab5d8a2e8ebef18321e))
+- Trim CLAUDE.md to what an agent gets wrong silently ([403f1c0](https://github.com/GMOD/generic-filehandle2/commit/403f1c07e1963e6d7f24cdd1eff98025d06b1d12))
+- Delete CLAUDE.md files whose content the tree already shows ([cb49ee8](https://github.com/GMOD/generic-filehandle2/commit/cb49ee82f532ffcf92b8fa557e77fb9877aca021))
+
 ## [2.5.1](https://github.com/GMOD/generic-filehandle2/compare/v2.5.0...v2.5.1) (2026-10-11)
 
 ### Tests
