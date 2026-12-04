@@ -107,14 +107,14 @@ or for redacting it before a person can read it.
 `RemoteFile` constructor. Everything other than `signal` and `encoding` applies
 to `RemoteFile` only.
 
-| option       | type                                      | notes                                                                                            |
-| ------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `signal`     | `AbortSignal`                             | described below                                                                                  |
-| `headers`    | `Record<string, string>`                  | merged into every request, except that a range header set by the library wins over a caller's    |
-| `overrides`  | `Omit<RequestInit, 'headers'>`            | extra `fetch` parameters, applied over the `method`, `redirect` and `mode` defaults set here     |
-| `encoding`   | `BufferEncoding`                          | `readFile` only                                                                                  |
-| `fetch`      | `(input, init?) => Promise<Response>`     | defaults to `globalThis.fetch`, and the response it returns need not be the platform's own class |
-| `onProgress` | `(bytesReceived: number, total?) => void` | opt-in, and switches the read to a streaming path that reports at most one tick every 50ms       |
+| option       | type                                      | notes                                                                                                 |
+| ------------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `signal`     | `AbortSignal`                             | described below                                                                                       |
+| `headers`    | `Record<string, string>`                  | merged into every request, except that a range header set by the library wins over a caller's         |
+| `overrides`  | `Omit<RequestInit, 'headers'>`            | extra `fetch` parameters, applied over the `method`, `redirect`, `mode` and `cache` defaults set here |
+| `encoding`   | `BufferEncoding`                          | `readFile` only                                                                                       |
+| `fetch`      | `(input, init?) => Promise<Response>`     | defaults to `globalThis.fetch`, and the response it returns need not be the platform's own class      |
+| `onProgress` | `(bytesReceived: number, total?) => void` | opt-in, and switches the read to a streaming path that reports at most one tick every 50ms            |
 
 `RemoteFile` passes the signal to `fetch`, which cancels the request in flight.
 A read from node's `fs` or from a `Blob` cannot be cancelled once started, so
@@ -123,6 +123,13 @@ runs to completion, and the promise then rejects as it would in `RemoteFile`, so
 the bytes never reach a caller that has given up. A signal passed to an
 individual call takes precedence over one given to the constructor, which in
 turn takes precedence over one passed through `overrides`.
+
+`RemoteFile` asks with `cache: 'no-cache'` unless `overrides` says otherwise, so
+a browser revalidates its cached copy (a 304, no body) rather than serving a
+heuristically fresh copy of a file that has since been replaced. A range request
+answered with the whole file as a 200 is asked once more with `cache: 'reload'`:
+that is how a server answers the stale `If-Range` a browser sends when it
+extends a cached partial copy of a replaced file.
 
 ## Constructor options
 

@@ -104,6 +104,10 @@ export default class RemoteFile implements GenericFilehandle {
       method: 'GET',
       redirect: 'follow',
       mode: 'cors',
+      // a heuristically fresh copy of a since-replaced file would otherwise be
+      // served with no request, pairing an old index with new data or the
+      // reverse; revalidating costs a 304 and no body
+      cache: 'no-cache',
       ...this.baseOverrides,
       ...opts.overrides,
       headers: mergeHeaders(this.baseHeaders, opts.headers, extraHeaders),

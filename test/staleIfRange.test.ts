@@ -33,7 +33,7 @@ test('a range read answered with the whole file is asked again past the cache', 
   const { fetch, inits } = staleCacheServer()
   const file = new RemoteFile(url, { fetch })
   expect(toString(await file.read(5, 3))).toEqual('defgh')
-  expect(inits.map(i => i.cache)).toEqual([undefined, 'reload'])
+  expect(inits.map(i => i.cache)).toEqual(['no-cache', 'reload'])
   expect(inits.map(rangeOf)).toEqual([
     [3, 7],
     [3, 7],
@@ -82,5 +82,15 @@ test('a server that ignores ranges costs one extra request per handle', async ()
   const file = new RemoteFile(url, { fetch })
   expect(toString(await file.read(4, 0))).toEqual('abcd')
   expect(toString(await file.read(4, 0))).toEqual('abcd')
-  expect(inits.map(i => i.cache)).toEqual([undefined, 'reload', undefined])
+  expect(inits.map(i => i.cache)).toEqual(['no-cache', 'reload', 'no-cache'])
+})
+
+test('requests revalidate with the server unless overrides say otherwise', async () => {
+  const { fetch, inits } = capturingMockFetch(() => createResponse('abc', 200))
+  await new RemoteFile(url, { fetch }).readFile()
+  await new RemoteFile(url, {
+    fetch,
+    overrides: { cache: 'force-cache' },
+  }).readFile()
+  expect(inits.map(i => i.cache)).toEqual(['no-cache', 'force-cache'])
 })
