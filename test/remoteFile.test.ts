@@ -333,7 +333,9 @@ test('readFile records the size so a later stat does not refetch', async () => {
 })
 
 test('concurrent stat calls share a single request', async () => {
-  mockFetch = constantMockFetch('hello!', 200)
+  mockFetch = constantMockFetch('hello!', 206, {
+    'content-range': 'bytes 0-5/6',
+  })
 
   const f = new RemoteFile('http://fakehost/test.txt', { fetch: mockFetch })
   const [a, b] = await Promise.all([f.stat(), f.stat()])

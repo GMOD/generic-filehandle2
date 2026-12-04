@@ -80,6 +80,7 @@ export default class RemoteFile implements GenericFilehandle {
   private baseHeaders: Record<string, string>
   private baseOverrides: Omit<RequestInit, 'headers'>
   private baseSignal?: AbortSignal
+  private rangesIgnored = false
 
   public constructor(source: string, opts: FilehandleOptions = {}) {
     this.url = source
@@ -114,11 +115,40 @@ export default class RemoteFile implements GenericFilehandle {
     input: RequestInfo,
     init?: RequestInit,
   ): Promise<Response> {
+    const first = await this.fetchWorkingAroundCorsCache(input, init)
+    if (this.mayBeStaleIfRange(first, init)) {
+      // a browser extending a cached partial copy of a since-replaced file
+      // sends If-Range with the old validator, which the server answers with
+      // the whole new file (RFC 9110 13.1.5)
+      discardBody(first)
+      const again = await this.fetchWorkingAroundCorsCache(input, {
+        ...init,
+        cache: 'reload',
+      })
+      this.rangesIgnored = again.status === 200
+      return again
+    }
+    return first
+  }
+
+  private mayBeStaleIfRange(res: Response, init?: RequestInit) {
+    return (
+      res.status === 200 &&
+      !this.rangesIgnored &&
+      init?.cache !== 'reload' &&
+      init?.cache !== 'no-store' &&
+      new Headers(init?.headers).has('range')
+    )
+  }
+
+  private async fetchWorkingAroundCorsCache(
+    input: RequestInfo,
+    init: RequestInit | undefined,
+  ) {
     const wrapError = (e: unknown) =>
       isNetworkFailure(e) && !init?.signal?.aborted
         ? new Error(`${getMessage(e)} fetching ${input}`, { cause: e })
         : e
-
     let response: Response
     try {
       response = await this.fetchImplementation(input, init)

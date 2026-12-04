@@ -199,13 +199,14 @@ test('a response whose body goes unread lets go of it', async () => {
   })
   expect(await pastEnd.read(10, 100)).toEqual(new Uint8Array(0))
 
-  // a server that ignores the range at an offset is sending the whole file
+  // a server that ignores the range at an offset is sending the whole file,
+  // once and again past the cache
   const unranged = new RemoteFile(url, {
     fetch: unreadResponse(200, { cancel }),
   })
   await expect(unranged.read(10, 5)).rejects.toThrow(/expected 206/)
 
-  expect(cancel).toHaveBeenCalledTimes(4)
+  expect(cancel).toHaveBeenCalledTimes(5)
 })
 
 test('a body without cancel() does not mask the error status', async () => {
