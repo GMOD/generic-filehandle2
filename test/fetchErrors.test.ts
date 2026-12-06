@@ -8,13 +8,22 @@ class AuthNeededError extends Error {
   name = 'AuthNeededError'
 }
 
-test('a network failure gains the URL and keeps the original as its cause', async () => {
-  const failure = new TypeError('fetch failed')
-  const f = new RemoteFile(URL, { fetch: vi.fn().mockRejectedValue(failure) })
-  await expect(f.read(10, 0)).rejects.toMatchObject({
-    message: `fetch failed fetching ${URL}`,
-    cause: failure,
-  })
+test('a network failure is a network error fetching the URL, with the original as its cause', async () => {
+  for (const words of [
+    'fetch failed',
+    'Failed to fetch',
+    'NetworkError when attempting to fetch resource.',
+    'Load failed',
+  ]) {
+    const failure = new TypeError(words)
+    const f = new RemoteFile(URL, {
+      fetch: vi.fn().mockRejectedValue(failure),
+    })
+    await expect(f.read(10, 0)).rejects.toMatchObject({
+      message: `Network error fetching ${URL}`,
+      cause: failure,
+    })
+  }
 })
 
 test('an error the fetch implementation throws reaches the caller as thrown', async () => {

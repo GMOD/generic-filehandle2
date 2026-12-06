@@ -89,12 +89,16 @@ with `cache: 'reload'`, and logs a warning so the retry is visible.
 ### Only a network failure is rewrapped
 
 A request that gets no response rejects with a bare `TypeError` that names no
-URL, so `RemoteFile` rethrows that one failure as `<message> fetching <url>`,
-with the original kept as `cause`. Every other error reaches the caller as
-thrown. An abort arrives as the signal's own reason, and an error a custom
-`fetch` throws on purpose keeps its class and name. When we wrapped those too,
-every caller that recognized one by name broke, because the wrapper's name is
-`Error`.
+URL, so `RemoteFile` rethrows that one failure as
+`Network error fetching <url>`, with the original kept as `cause`. The browser's
+own words differ by engine (`Failed to fetch`,
+`NetworkError when attempting to fetch resource.`, `Load failed`) and say
+nothing more, so the message leaves them out. This is the wording
+`@gmod/range-cache-filehandle` uses for the same failure. Every other error
+reaches the caller as thrown. An abort arrives as the signal's own reason, and
+an error a custom `fetch` throws on purpose keeps its class and name. When we
+wrapped those too, every caller that recognized one by name broke, because the
+wrapper's name is `Error`.
 
 ## Memory and copies
 

@@ -54,18 +54,6 @@ function isNetworkFailure(e: unknown) {
   )
 }
 
-function getMessage(e: unknown) {
-  const r =
-    typeof e === 'object' &&
-    e !== null &&
-    'message' in e &&
-    typeof e.message === 'string'
-      ? e.message
-      : `${e}`
-  // strip trailing period so the wrapped form `${msg} fetching ${url}` reads cleanly
-  return r.replace(/\.$/, '')
-}
-
 export default class RemoteFile implements GenericFilehandle {
   protected url: string
 
@@ -151,7 +139,7 @@ export default class RemoteFile implements GenericFilehandle {
   ) {
     const wrapError = (e: unknown) =>
       isNetworkFailure(e) && !init?.signal?.aborted
-        ? new Error(`${getMessage(e)} fetching ${input}`, { cause: e })
+        ? new Error(`Network error fetching ${input}`, { cause: e })
         : e
     let response: Response
     try {
