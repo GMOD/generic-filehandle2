@@ -1,3 +1,9 @@
+## [2.7.1](https://github.com/GMOD/generic-filehandle2/compare/v2.7.0...v2.7.1) (2026-12-06)
+
+### Bug Fixes
+
+- A network failure reads "Network error fetching <url>" ([70d11ae](https://github.com/GMOD/generic-filehandle2/commit/70d11aedab0570c005a31352d4cab181c04bc209))
+
 ## [2.7.0](https://github.com/GMOD/generic-filehandle2/compare/v2.6.0...v2.7.0) (2026-12-04)
 
 ### Features
