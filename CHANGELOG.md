@@ -1,3 +1,9 @@
+## [2.7.2](https://github.com/GMOD/generic-filehandle2/compare/v2.7.1...v2.7.2) (2026-12-10)
+
+### Refactoring
+
+- Drop every typecast in src and tests ([76ba855](https://github.com/GMOD/generic-filehandle2/commit/76ba855265f583361b2e24ea44be5a5cd2b1a441))
+
 ## [2.7.1](https://github.com/GMOD/generic-filehandle2/compare/v2.7.0...v2.7.1) (2026-12-06)
 
 ### Bug Fixes
