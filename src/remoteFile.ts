@@ -33,11 +33,21 @@ function mergeHeaders(...sources: (Record<string, string> | undefined)[]) {
   return Object.fromEntries(merged.values())
 }
 
-// under node, a body nobody reads holds its connection until it is collected.
-// A custom fetch may return a Response-like whose body has no cancel().
+// A custom fetch may return a Response-like whose body has no cancel(); a type
+// predicate rather than a cast keeps the call checked, as in localFile.ts
+function isCancelable(body: unknown): body is { cancel: () => Promise<void> } {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'cancel' in body &&
+    typeof body.cancel === 'function'
+  )
+}
+
+// under node, a body nobody reads holds its connection until it is collected
 function discardBody(res: Response) {
-  const body = res.body as Partial<ReadableStream> | null
-  if (typeof body?.cancel === 'function') {
+  const body: unknown = res.body
+  if (isCancelable(body)) {
     body.cancel().catch(() => undefined)
   }
 }

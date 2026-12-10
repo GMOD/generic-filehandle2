@@ -79,11 +79,11 @@ test("a caller's own Range header does not double up with ours", async () => {
   await f.read(3, 0)
   // two spellings of the same header become one comma-joined multi-range
   // request; only the range this read asked for survives
-  const headers = inits[0]?.headers as Record<string, string>
-  expect(headers.range).toEqual('bytes=0-2')
-  expect(headers.Range).toBeUndefined()
+  const headers = inits[0]?.headers
+  expect(headers).toMatchObject({ range: 'bytes=0-2' })
+  expect(headers).not.toHaveProperty('Range')
   // and every other header keeps the casing the caller wrote
-  expect(headers.Authorization).toEqual('Basic abc')
+  expect(headers).toMatchObject({ Authorization: 'Basic abc' })
 })
 
 test('a per-call header replaces the constructor header it respells', async () => {

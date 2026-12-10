@@ -48,7 +48,7 @@ test("an abort reaches the caller as the signal's own reason", async () => {
   const plainRead = f.read(10, 0, { signal: plain.signal })
   plain.abort()
   await expect(plainRead).rejects.toBe(plain.signal.reason)
-  expect((plain.signal.reason as Error).name).toBe('AbortError')
+  expect(plain.signal.reason).toMatchObject({ name: 'AbortError' })
 
   const reasoned = new AbortController()
   const reason = new Error('superseded by a newer view')
