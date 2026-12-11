@@ -21,9 +21,11 @@ export { default as RemoteFile } from './remoteFile.ts'
  * `implements GenericFilehandle` keeps drift from the interface a compile
  * error rather than a runtime one.
  *
- * The parameters go unread: every call rejects. They are here to be typed, so
+ * The parameters go unread: every read rejects. They are here to be typed, so
  * a bundle only discovers that a local file is unavailable in the browser at
- * the point it actually tries to read one.
+ * the point it actually tries to read one. `close()` resolves, as the real one
+ * does whenever nothing is held, so cleanup that closes every handle it made
+ * does not fail.
  */
 export class LocalFile implements GenericFilehandle {
   /** the path this stub was handed — see {@link GenericFilehandle.source} */
@@ -57,7 +59,7 @@ export class LocalFile implements GenericFilehandle {
   stat(): Promise<never> {
     return this.unimplemented()
   }
-  close(): Promise<never> {
-    return this.unimplemented()
+  close(): Promise<void> {
+    return Promise.resolve()
   }
 }
