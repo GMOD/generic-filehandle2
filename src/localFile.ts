@@ -83,6 +83,16 @@ function isUnrefable(timer: unknown): timer is { unref: () => void } {
   )
 }
 
+function closeQuietly(fh: FileHandle) {
+  return fh.close().catch(() => undefined)
+}
+
+function toPlainBytes(buf: Uint8Array<ArrayBuffer>) {
+  return buf.byteLength === buf.buffer.byteLength
+    ? new Uint8Array(buf.buffer)
+    : new Uint8Array(buf)
+}
+
 export default class LocalFile implements GenericFilehandle {
   private filename: string
 
@@ -157,13 +167,7 @@ export default class LocalFile implements GenericFilehandle {
     const fh = this.fh ?? (await this.opening?.catch(() => undefined))
     this.fh = undefined
     if (fh) {
-      try {
-        await fh.close()
-      } catch {
-        // Already closed or invalid. This is the EBADF that network
-        // filesystems produce, and there is nothing to do about it here: the
-        // descriptor is being discarded either way.
-      }
+      await closeQuietly(fh)
     }
   }
 
@@ -189,7 +193,9 @@ export default class LocalFile implements GenericFilehandle {
         this.touch()
         return bytes
       } catch (e) {
-        await this.dropHandle()
+        if (this.fh === fh) {
+          await this.dropHandle()
+        }
         // A cancelled read is not a sick descriptor. Retrying one would reopen
         // the file and redo the read purely to abort again on the second pass.
         if (attempt > 0 || opts.signal?.aborted) {
@@ -206,12 +212,12 @@ export default class LocalFile implements GenericFilehandle {
     opts: FilehandleOptions,
   ) {
     const arr = new Uint8Array(length)
-    const res = await fh.read(arr, 0, length, position)
+    const { bytesRead } = await fh.read(arr, 0, length, position)
     // node's fs has no signal support on read, so the read runs to completion
     // regardless; checking here at least stops the bytes being handed to a
     // caller that has given up, and matches what RemoteFile does.
     opts.signal?.throwIfAborted()
-    return res.buffer.subarray(0, res.bytesRead)
+    return bytesRead === length ? arr : arr.slice(0, bytesRead)
   }
 
   private async readWithOwnHandle(
@@ -225,12 +231,7 @@ export default class LocalFile implements GenericFilehandle {
       return await this.readFrom(fd, length, position, opts)
     } finally {
       if (fd) {
-        try {
-          await fd.close()
-        } catch {
-          // Ignore EBADF errors - the file descriptor is already closed/invalid
-          // This can happen on network filesystems like Samba
-        }
+        await closeQuietly(fd)
       }
     }
   }
@@ -242,7 +243,8 @@ export default class LocalFile implements GenericFilehandle {
   public async readFile(
     options?: FilehandleOptions | BufferEncoding,
   ): Promise<Uint8Array<ArrayBuffer> | string> {
-    return readFile(this.filename, options)
+    const body = await readFile(this.filename, options)
+    return typeof body === 'string' ? body : toPlainBytes(body)
   }
 
   public async stat(): Promise<Stats> {

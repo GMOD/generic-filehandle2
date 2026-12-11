@@ -17,6 +17,8 @@ interface Opened {
 // observe real descriptors rather than the class's private fields
 const opened: Opened[] = []
 
+let beforeRead: ((entry: Opened, position: number) => Promise<void>) | undefined
+
 vi.mock('fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof fsPromises>()
   return {
@@ -30,6 +32,18 @@ vi.mock('fs/promises', async importOriginal => {
         return close()
       }
       opened.push(entry)
+      const read = fh.read.bind(fh)
+      Object.defineProperty(fh, 'read', {
+        value: async (
+          buffer: Uint8Array,
+          offset: number,
+          length: number,
+          position: number,
+        ) => {
+          await beforeRead?.(entry, position)
+          return read(buffer, offset, length, position)
+        },
+      })
       return fh
     },
   }
@@ -37,6 +51,7 @@ vi.mock('fs/promises', async importOriginal => {
 
 beforeEach(() => {
   opened.length = 0
+  beforeRead = undefined
 })
 
 const held = () => opened.filter(entry => !entry.closed)
@@ -82,6 +97,23 @@ test('a stale descriptor is reopened rather than surfacing as an error', async (
   expect(toString(await file.read(3, 0))).toEqual('tes')
   await killHandle()
   expect(toString(await file.read(3, 0))).toEqual('tes')
+  expect(opened).toHaveLength(2)
+  await file.close()
+})
+
+test('concurrent reads failing one by one on a stale descriptor all recover', async () => {
+  const file = new LocalFile(FIXTURE)
+  await file.read(1, 0)
+  const stale = opened[0]
+  beforeRead = async (entry, position) => {
+    await new Promise(r => setTimeout(r, position * 5))
+    if (entry === stale) {
+      throw Object.assign(new Error('stale descriptor'), { code: 'EBADF' })
+    }
+  }
+  const reads = [0, 1, 2, 3, 4].map(position => file.read(1, position))
+  const results = await Promise.all(reads)
+  expect(results.map(r => toString(r))).toEqual(['t', 'e', 's', 't', 'i'])
   expect(opened).toHaveLength(2)
   await file.close()
 })

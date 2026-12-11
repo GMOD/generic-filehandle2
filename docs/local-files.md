@@ -40,14 +40,21 @@ again, and retries the read once. If that second attempt also fails, `LocalFile`
 throws its error as-is with the real errno intact, so a missing file still fails
 with `ENOENT` instead of retrying forever.
 
+Concurrent reads on a stale descriptor all fail, but not all at once, so a read
+closes the descriptor only if it is still the one held. Otherwise the first read
+to fail would reopen the file, and each later failure would close that fresh
+descriptor while the other reads were still using it, failing them on their only
+retry.
+
 `LocalFile` does not retry a read cancelled through its `AbortSignal`, because a
 cancellation does not mean the descriptor is unhealthy, and a retry would spend
 a reopen and a second read before throwing the cancellation anyway.
 
-`test/localFileFd.test.ts` closes the descriptor through the object's private
-field, because a local disk will not produce the failure on its own. One of
-those tests closes the descriptor five times in a row to confirm that the retry
-recovers each time rather than looping.
+A local disk will not produce the failure on its own, so
+`test/localFileFd.test.ts` mocks `fs/promises` to close a held descriptor behind
+the object's back, or to fail its reads one by one. One of those tests closes
+the descriptor five times in a row to confirm that the retry recovers each time
+rather than looping.
 
 ## Why the descriptor is released again after an idle period
 
@@ -150,7 +157,7 @@ building with Vite:
 Vite, webpack and Rollup all resolve that condition when building for the
 browser, and it points at `esm/browser.js` or `dist/browser.js`, which is the
 same entry point with the real `LocalFile` left out and a stub that rejects
-every call put in its place.
+every read put in its place.
 
 ```json
 "exports": {
@@ -170,9 +177,11 @@ overloads, and the class declares `implements GenericFilehandle`, so a stub that
 no longer matches the interface fails to compile here instead of breaking inside
 somebody else's bundle. Code written against `LocalFile`, such as a JBrowse
 adapter that picks a filehandle by URI scheme, therefore still typechecks in a
-browser bundle. The constructor accepts its parameters, and any read rejects
-with an error naming the path
-(`LocalFile is unimplemented in the browser (/path/to/file)`).
+browser bundle. The constructor accepts its parameters, and any read or `stat()`
+rejects with an error naming the path
+(`LocalFile is unimplemented in the browser (/path/to/file)`). `close()`
+resolves, as the real one does when it holds nothing, so cleanup code that
+closes every handle it made does not fail.
 
 JBrowse Desktop bypasses the `browser` condition with a hardcoded webpack alias
 to `dist/index.js`, so its renderer always gets the node build it wants. The

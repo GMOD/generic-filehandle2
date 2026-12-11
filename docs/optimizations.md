@@ -45,7 +45,10 @@ honored the range, `RemoteFile` returns the bytes exactly as they arrived.
 The progress path in `util.ts` follows the same rule. Its pre-sized buffer is
 returned as it is when it filled up exactly, and copied out when the body turned
 out to be shorter, so a caller never ends up holding bytes whose underlying
-`.buffer` is longer than the view over them.
+`.buffer` is longer than the view over them. `LocalFile` does the same with a
+read cut short by the end of the file, and its `readFile()` returns a plain
+`Uint8Array` over node's buffer rather than the `Buffer` itself, copying only
+when that buffer is a slice of node's shared allocation pool.
 
 ## Requests
 
