@@ -26,6 +26,27 @@ test('a network failure is a network error fetching the URL, with the original a
   }
 })
 
+test('a network error names the URL of a Request too', async () => {
+  const f = new RemoteFile(URL, {
+    fetch: vi.fn().mockRejectedValue(new TypeError('fetch failed')),
+  })
+  await expect(f.fetch(new Request(URL))).rejects.toThrow(
+    `Network error fetching ${URL}`,
+  )
+})
+
+test('without a fetch option, the global fetch at the time of the read is used', async () => {
+  const f = new RemoteFile(URL)
+  const fetch = vi.fn().mockRejectedValue(new AuthNeededError('stubbed'))
+  vi.stubGlobal('fetch', fetch)
+  try {
+    await expect(f.read(10, 0)).rejects.toThrow('stubbed')
+    expect(fetch).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 test('an error the fetch implementation throws reaches the caller as thrown', async () => {
   const thrown = new AuthNeededError('needs a login')
   const f = new RemoteFile(URL, { fetch: vi.fn().mockRejectedValue(thrown) })

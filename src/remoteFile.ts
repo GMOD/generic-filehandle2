@@ -82,7 +82,8 @@ export default class RemoteFile implements GenericFilehandle {
     this.baseHeaders = opts.headers ?? {}
     this.baseOverrides = opts.overrides ?? {}
     this.baseSignal = opts.signal
-    this.fetchImplementation = opts.fetch ?? globalThis.fetch.bind(globalThis)
+    this.fetchImplementation =
+      opts.fetch ?? ((input, init) => globalThis.fetch(input, init))
   }
 
   protected buildRequest(
@@ -144,13 +145,13 @@ export default class RemoteFile implements GenericFilehandle {
     input: RequestInfo,
     init: RequestInit | undefined,
   ) {
+    const url = typeof input === 'string' ? input : input.url
     const wrapError = (e: unknown) =>
       isNetworkFailure(e) && !init?.signal?.aborted
-        ? new Error(`Network error fetching ${input}`, { cause: e })
+        ? new Error(`Network error fetching ${url}`, { cause: e })
         : e
-    let response: Response
     try {
-      response = await this.fetchImplementation(input, init)
+      return await this.fetchImplementation(input, init)
     } catch (e) {
       if (`${e}`.includes('Failed to fetch')) {
         // refetch to help work around a chrome bug (discussed in
@@ -158,10 +159,10 @@ export default class RemoteFile implements GenericFilehandle {
         // CORS error for content in its cache.  see also
         // https://github.com/GMOD/jbrowse-components/pull/1511
         console.warn(
-          `generic-filehandle: refetching ${input} to attempt to work around chrome CORS header caching bug`,
+          `generic-filehandle: refetching ${url} to attempt to work around chrome CORS header caching bug`,
         )
         try {
-          response = await this.fetchImplementation(input, {
+          return await this.fetchImplementation(input, {
             ...init,
             cache: 'reload',
           })
@@ -172,7 +173,6 @@ export default class RemoteFile implements GenericFilehandle {
         throw wrapError(e)
       }
     }
-    return response
   }
 
   public async read(
