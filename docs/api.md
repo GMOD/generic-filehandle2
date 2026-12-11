@@ -41,7 +41,7 @@ worker and decode it with `TextDecoder`.
   entirely past it returns an empty array, rather than throwing.
 - A length of zero returns an empty array without touching the source.
 - A length or position that is not a non-negative safe integer throws a
-  `TypeError` naming both, rather than being rounded or read from the end.
+  `TypeError` naming both.
 
 [optimizations.md](optimizations.md#reads) explains what each of those is for.
 

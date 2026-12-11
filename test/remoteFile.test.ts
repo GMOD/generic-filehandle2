@@ -5,6 +5,7 @@ import {
   capturingMockFetch,
   constantMockFetch,
   createResponse,
+  invalidByteRanges,
   rangeMockFetch,
   toString,
   wholeFileMockFetch,
@@ -114,16 +115,15 @@ test('throws error if file missing', async () => {
   await expect(res).rejects.toThrow(/HTTP 404/)
 })
 
-test('throws on NaN length or position', async () => {
-  const f = new RemoteFile('http://fakehost/test.txt', { fetch: mockFetch })
-  await expect(f.read(NaN, 0)).rejects.toThrow(/invalid length or position/)
-  await expect(f.read(10, NaN)).rejects.toThrow(/invalid length or position/)
-  // a fractional or negative offset is equally unsendable as a range header
-  await expect(f.read(1.5, 0)).rejects.toThrow(/invalid length or position/)
-  await expect(f.read(10, -1)).rejects.toThrow(/invalid length or position/)
-  // a zero length does not excuse the position
-  await expect(f.read(0, -1)).rejects.toThrow(/invalid length or position/)
-})
+test.each(invalidByteRanges)(
+  'rejects an invalid length %s or position %s',
+  async (length, position) => {
+    const f = new RemoteFile('http://fakehost/test.txt', { fetch: mockFetch })
+    await expect(f.read(length, position)).rejects.toThrow(
+      /invalid length or position/,
+    )
+  },
+)
 
 test('zero read', async () => {
   mockFetch = rangeMockFetch()
