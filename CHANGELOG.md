@@ -1,3 +1,25 @@
+## [2.7.3](https://github.com/GMOD/generic-filehandle2/compare/v2.7.2...v2.7.3) (2026-12-11)
+
+### Bug Fixes
+
+- BlobFile rejects an invalid length or position (#13) ([bc2604f](https://github.com/GMOD/generic-filehandle2/commit/bc2604fde58f848010dbb304b463b2853a513674))
+- LocalFile rejects an invalid length or position, like the others ([d13e84e](https://github.com/GMOD/generic-filehandle2/commit/d13e84e5f905e5ac3e114a60d00e36b97a8ec0c1))
+- LocalFile survives staggered failures on a stale descriptor, and returns plain Uint8Arrays ([44ff7a7](https://github.com/GMOD/generic-filehandle2/commit/44ff7a75ddd7dbd76997dd7a5807f7e321e39f9a))
+- RemoteFile names a Request's URL in a network error and looks up global fetch per call ([b076425](https://github.com/GMOD/generic-filehandle2/commit/b076425a76a5816170f8d3b1832d08bac2757ca8))
+- Browser LocalFile stub's close() resolves, as the real one does ([dcb7f03](https://github.com/GMOD/generic-filehandle2/commit/dcb7f03bb96df04b5bd07041f44faec945897a1c))
+
+### Documentation
+
+- Split long paragraphs, drop writing tropes, and point the README's publishing section at CONTRIBUTING.md ([12eb4f0](https://github.com/GMOD/generic-filehandle2/commit/12eb4f02cfd88aaf9d98895df5f87d2d2cff27e3))
+
+### Refactoring
+
+- Delete code comments the docs and tests now cover, keeping one-line JSDoc on the public API ([7b64330](https://github.com/GMOD/generic-filehandle2/commit/7b64330690ffebebd76b727d4b4ea27979838b74))
+
+### Tests
+
+- RemoteFile runs the shared invalid byte range table ([fd7a267](https://github.com/GMOD/generic-filehandle2/commit/fd7a267cddb087436607ecfaa652fb44f66c9fb6))
+
 ## [2.7.2](https://github.com/GMOD/generic-filehandle2/compare/v2.7.1...v2.7.2) (2026-12-10)
 
 ### Refactoring
