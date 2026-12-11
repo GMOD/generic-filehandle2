@@ -1,4 +1,5 @@
 import {
+  isByteOffset,
   parseContentRangeSize,
   readBody,
   splitReadFileOptions,
@@ -50,10 +51,6 @@ function discardBody(res: Response) {
   if (isCancelable(body)) {
     body.cancel().catch(() => undefined)
   }
-}
-
-function isByteOffset(n: number) {
-  return Number.isSafeInteger(n) && n >= 0
 }
 
 // fetch reports a request that got no response as a bare TypeError naming no

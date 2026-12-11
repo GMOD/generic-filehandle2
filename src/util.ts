@@ -4,6 +4,10 @@ import type {
   ProgressCallback,
 } from './filehandle.ts'
 
+export function isByteOffset(n: number) {
+  return Number.isSafeInteger(n) && n >= 0
+}
+
 // Response.bytes() / Blob.bytes() is widely available but not yet in all
 // lib.dom.d.ts versions, so the optional-chain check is load-bearing for older
 // runtimes despite TS thinking it's always defined.
