@@ -21,9 +21,11 @@ const buf2 = await remote.readFile()
 
 If you are reading a remote file through an indexed parser, put
 [@gmod/range-cache-filehandle](https://github.com/GMOD/range-cache-filehandle)
-underneath it. Its `RemoteFileWithRangeCache` is a drop-in replacement for
-`RemoteFile` that caches byte ranges in chunks, so that a query's many small
-reads turn into a few requests.
+underneath it.
+
+`RemoteFileWithRangeCache`, from that package, is a drop-in replacement for
+`RemoteFile` that caches byte ranges in chunks, so a query's many small reads
+become a few requests.
 
 ## API
 
@@ -55,11 +57,6 @@ control its file descriptor; see [docs/local-files.md](docs/local-files.md).
 The original generic-filehandle library:
 https://github.com/GMOD/generic-filehandle
 
-## Publishing
+## Contributing
 
-[Trusted publishing](https://docs.npmjs.com/about-trusted-publishing) via GitHub
-Actions.
-
-```bash
-pnpm version patch  # or minor/major
-```
+[CONTRIBUTING.md](CONTRIBUTING.md) covers development and publishing.

@@ -51,11 +51,14 @@ Reads the whole file, resolving to a `Uint8Array<ArrayBuffer>`, or to a `string`
 when an encoding is given, with an overload for each so the return type is
 exact.
 
-Every implementation accepts both `utf8` and `utf-8`. `LocalFile` passes the
-option through to node's own `readFile` and therefore takes any encoding node
-takes, while `RemoteFile` and `BlobFile` decode utf8 and throw
-`unsupported encoding: <x>` for anything else. Every implementation accepts
-either a bare encoding string or an options object:
+Every implementation accepts both `utf8` and `utf-8`:
+
+- `LocalFile` passes the option through to node's own `readFile`, and therefore
+  takes any encoding node takes.
+- `RemoteFile` and `BlobFile` decode utf8 and throw `unsupported encoding: <x>`
+  for anything else.
+
+Every implementation accepts either a bare encoding string or an options object:
 
 ```js
 await file.readFile('utf8')
@@ -64,21 +67,26 @@ await file.readFile({ encoding: 'utf8', signal })
 
 ## `stat()`
 
-Resolves to `{ size: number }`. `LocalFile` calls node's `stat`, so its result
-also contains `mtimeMs` and `ino`. A cache in front of the file needs those to
-tell a rewritten file from the one it read. `BlobFile` reads `blob.size`.
-`RemoteFile` has no direct request for the size, so it records the size from the
-responses to its reads, as described in
-[optimizations.md](optimizations.md#stat-costs-at-most-one-small-read). When
-CORS hides the `Content-Range` header, `stat()` resolves to `{ size: 0 }` rather
-than throwing, so a caller that only wants to display a size still gets a
-result.
+Resolves to `{ size: number }`.
+
+- `LocalFile` calls node's `stat`, so its result also contains `mtimeMs` and
+  `ino`. A cache in front of the file needs those to tell a rewritten file from
+  the one it read.
+- `BlobFile` reads `blob.size`.
+- `RemoteFile` has no direct request for the size, so it records the size from
+  the responses to its reads, as described in
+  [optimizations.md](optimizations.md#stat-makes-at-most-one-small-request).
+
+When CORS hides the `Content-Range` header, `RemoteFile`'s `stat()` resolves to
+`{ size: 0 }` rather than throwing, so a caller that only wants to display a
+size still gets a result.
 
 ## `close()`
 
 Releases whatever the handle is holding on to, which in practice means the file
 descriptor that `LocalFile` keeps open. The handle stays usable afterwards,
 because a later read opens the file again, and a second `close()` is harmless.
+
 [local-files.md](local-files.md) describes the descriptor's lifecycle, including
 the idle timeout that closes the descriptor for you.
 
@@ -107,29 +115,33 @@ or for redacting it before a person can read it.
 `RemoteFile` constructor. Everything other than `signal` and `encoding` applies
 to `RemoteFile` only.
 
-| option       | type                                      | notes                                                                                                 |
-| ------------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `signal`     | `AbortSignal`                             | described below                                                                                       |
-| `headers`    | `Record<string, string>`                  | merged into every request, except that a range header set by the library wins over a caller's         |
-| `overrides`  | `Omit<RequestInit, 'headers'>`            | extra `fetch` parameters, applied over the `method`, `redirect`, `mode` and `cache` defaults set here |
-| `encoding`   | `BufferEncoding`                          | `readFile` only                                                                                       |
-| `fetch`      | `(input, init?) => Promise<Response>`     | defaults to `globalThis.fetch`, and the response it returns need not be the platform's own class      |
-| `onProgress` | `(bytesReceived: number, total?) => void` | opt-in, and switches the read to a streaming path that reports at most one tick every 50ms            |
+| option       | type                                      | notes                                                                                                            |
+| ------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `signal`     | `AbortSignal`                             | described below                                                                                                  |
+| `headers`    | `Record<string, string>`                  | merged into every request, except that a range header set by the library wins over a caller's                    |
+| `overrides`  | `Omit<RequestInit, 'headers'>`            | extra `fetch` parameters, applied over the `method`, `redirect`, `mode` and `cache` defaults set here            |
+| `encoding`   | `BufferEncoding`                          | `readFile` only                                                                                                  |
+| `fetch`      | `(input, init?) => Promise<Response>`     | defaults to `globalThis.fetch`, looked up at each request, and its response need not be the platform's own class |
+| `onProgress` | `(bytesReceived: number, total?) => void` | opt-in, and switches the read to a streaming path that reports at most one tick every 50ms                       |
 
-`RemoteFile` passes the signal to `fetch`, which cancels the request in flight.
-A read from node's `fs` or from a `Blob` cannot be cancelled once started, so
-`LocalFile` and `BlobFile` check the signal before and after the read. The read
-runs to completion, and the promise then rejects as it would in `RemoteFile`, so
-the bytes never reach a caller that has given up. A signal passed to an
-individual call takes precedence over one given to the constructor, which in
-turn takes precedence over one passed through `overrides`.
+A signal passed to an individual call takes precedence over one given to the
+constructor, which in turn takes precedence over one passed through `overrides`.
 
-`RemoteFile` asks with `cache: 'no-cache'` unless `overrides` says otherwise, so
-a browser revalidates its cached copy (a 304, no body) rather than serving a
-heuristically fresh copy of a file that has since been replaced. A range request
-answered with the whole file as a 200 is asked once more with `cache: 'reload'`:
-that is how a server answers the stale `If-Range` a browser sends when it
-extends a cached partial copy of a replaced file.
+- `RemoteFile` passes the signal to `fetch`, which cancels the request in
+  flight.
+- `LocalFile` and `BlobFile` check the signal before and after the read, because
+  a read from node's `fs` or from a `Blob` cannot be cancelled once started. The
+  read runs to completion, then the promise rejects as it would in `RemoteFile`,
+  so the bytes never reach a caller that has given up.
+
+`RemoteFile` sends `cache: 'no-cache'` unless `overrides` sets `cache`, so a
+browser revalidates its cached copy (a 304, no body) rather than serving a
+heuristically fresh copy of a file that has since been replaced.
+
+When a range request comes back as a 200 with the whole file, `RemoteFile` sends
+it once more with `cache: 'reload'`. A server answers that way to the stale
+`If-Range` a browser sends when it extends a cached partial copy of a replaced
+file (RFC 9110, section 13.1.5).
 
 ## Constructor options
 
@@ -156,12 +168,17 @@ themselves made differently.
 
 We added `fetchBytes` for
 [@gmod/range-cache-filehandle](https://github.com/GMOD/range-cache-filehandle),
-which caches byte ranges underneath a parser. When `fetch` was the only method a
-subclass could override, a subclass that already held the bytes had to wrap them
-in a `Response` that `read()` would immediately unwrap again. On that class,
-with its cache fully warm and no network involved, the wrap and unwrap took
-**69-77% of the entire read**, nearly the whole cost of a cache hit: 0.36ms
-against 0.08ms for a 0.25MB read, and 6.15ms against 1.90ms for a 16MB one.
+which caches byte ranges underneath a parser.
+
+When `fetch` was the only method a subclass could override, a subclass that
+already held the bytes had to wrap them in a `Response` that `read()` would
+immediately unwrap again, and both the wrap and the unwrap copy the bytes.
+
+On that package's `RemoteFileWithRangeCache`, with its cache fully warm and no
+network involved, the wrap and unwrap took **69-77% of the entire read**:
+
+- 0.36ms against 0.08ms for a 0.25MB read
+- 6.15ms against 1.90ms for a 16MB read
 
 ```js
 class CachingFile extends RemoteFile {
@@ -173,8 +190,9 @@ class CachingFile extends RemoteFile {
 ```
 
 `read()` validates its arguments and handles a zero-length read before it calls
-`fetchBytes`, so an override needs to do neither. A subclass that still makes
-the request itself builds its `RequestInit` with
+`fetchBytes`, so an override needs to do neither.
+
+A subclass that still makes the request itself builds its `RequestInit` with
 `protected buildRequest(opts, extraHeaders?)`, which merges the constructor's
 headers, overrides and signal with the per-call ones exactly as the base class
 does.
@@ -193,14 +211,16 @@ apply to whatever it returns.
 
 ## Types
 
-`BufferEncoding` is declared in this package rather than imported from
-`@types/node`, so that consuming code does not need node's types installed to
-typecheck a call to `readFile`. `ReadFileOptions` is `FilehandleOptions` without
-`encoding`, which is the overload returning bytes, and `ReadFileTextOptions` is
-either an encoding string or an options object with one, which is the overload
-returning a string. `LocalFileOptions` types the second argument of the
-`LocalFile` constructor, which holds `cacheFd` and `fdIdleTimeoutMs`.
-
-`stat()` resolves to a `Stats`, which declares `size` and the optional `mtimeMs`
-and `ino` that only `LocalFile` sets. `Fetcher` types the `fetch` option, with
-the signature of `globalThis.fetch`, and `ProgressCallback` types `onProgress`.
+- `BufferEncoding` is declared in this package rather than imported from
+  `@types/node`, so consuming code can typecheck a call to `readFile` without
+  node's types installed.
+- `ReadFileOptions` is `FilehandleOptions` without `encoding`, for the overload
+  returning bytes.
+- `ReadFileTextOptions` is either an encoding string or an options object with
+  one, for the overload returning a string.
+- `LocalFileOptions` types the second argument of the `LocalFile` constructor,
+  which holds `cacheFd` and `fdIdleTimeoutMs`.
+- `Stats` is what `stat()` resolves to. It declares `size`, and the optional
+  `mtimeMs` and `ino` that only `LocalFile` sets.
+- `Fetcher` types the `fetch` option, with the signature of `globalThis.fetch`.
+- `ProgressCallback` types `onProgress`.

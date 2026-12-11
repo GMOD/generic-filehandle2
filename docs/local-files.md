@@ -1,17 +1,16 @@
 # LocalFile: the descriptor, and the browser stub
 
 `LocalFile` opens the file once and keeps that file descriptor open across
-reads, then closes it again once nothing has read from the file for 30 seconds.
-This page explains both defaults, and the stub that replaces the class in a
-browser build.
+reads, then closes it once nothing has read from the file for 30 seconds. This
+page explains both defaults, and the stub that replaces the class in a browser
+build.
 
 ## Why keep a descriptor open across reads
 
-The original implementation opened the file and closed it again on every read.
-For a reader that streams a whole file in one go that costs nothing measurable,
-but for an indexed reader it is most of the read, because a single BAM query is
-somewhere between 6 and 20 reads of a few tens of kilobytes each, plus the index
-reads before them.
+The original implementation opened and closed the file on every read. For a
+reader that streams a whole file in one go, that adds no measurable time. For an
+indexed reader it is most of the read, because a single BAM query is 6 to 20
+reads of a few tens of kilobytes each, plus the index reads before them.
 
 We ran the comparison twice on the same machine, reading 64KB at a time from a
 file already in the page cache and interleaving the two approaches:
@@ -21,63 +20,66 @@ file already in the page cache and interleaving the two approaches:
 | 138 µs                    | 65 µs                    | 2.1x  |
 | 47 µs                     | 25 µs                    | 1.9x  |
 
-The absolute numbers vary with machine, filesystem and node version (the two
-rows differ by about 3x running the same code), so quote the ratio of roughly
-**1.9-2.1x**. With `cacheFd: false`, `LocalFile` opens the file on every read,
-exactly as the original implementation did.
+The absolute numbers vary with machine, filesystem and node version, and the two
+rows differ by about 3x running the same code, so quote the ratio of roughly
+**1.9-2.1x**.
+
+With `cacheFd: false`, `LocalFile` opens the file on every read, exactly as the
+original implementation did.
 
 ## Recovering from a stale descriptor
 
-An open descriptor can stop working between reads. On a Samba mount the read
-fails with `EBADF`, on NFS with `ESTALE`, and a writer that replaces the file
-leaves the descriptor pointing at the old inode. An open per read avoids all
-three, which is presumably why the original code opened the file every time.
+An open descriptor can stop working between reads:
 
-Opening per read doubles the cost of every read for every user, while recovering
-from a stale descriptor costs one reopen on the rare read that hits one. When a
-read fails, `LocalFile` closes the descriptor it was using, opens the file
-again, and retries the read once. If that second attempt also fails, `LocalFile`
-throws its error as-is with the real errno intact, so a missing file still fails
-with `ENOENT` instead of retrying forever.
+- On a Samba mount, the read fails with `EBADF`.
+- On NFS, it fails with `ESTALE`.
+- A writer that replaces the file leaves the descriptor pointing at the old
+  inode.
 
-Concurrent reads on a stale descriptor all fail, but not all at once, so a read
-closes the descriptor only if it is still the one held. Otherwise the first read
-to fail would reopen the file, and each later failure would close that fresh
-descriptor while the other reads were still using it, failing them on their only
-retry.
+An open per read avoids all three, which is presumably why the original code
+opened the file every time. But opening per read doubles the time of every read
+for every user, while recovering from a stale descriptor takes one reopen on the
+rare read that hits one.
 
-`LocalFile` does not retry a read cancelled through its `AbortSignal`, because a
-cancellation does not mean the descriptor is unhealthy, and a retry would spend
-a reopen and a second read before throwing the cancellation anyway.
+When a read fails, `LocalFile` closes the descriptor it was using, opens the
+file again, and retries the read once. If that second attempt also fails,
+`LocalFile` throws its error as-is, real errno included, so a missing file still
+fails with `ENOENT` instead of retrying forever.
 
-A local disk will not produce the failure on its own, so
-`test/localFileFd.test.ts` mocks `fs/promises` to close a held descriptor behind
-the object's back, or to fail its reads one by one. One of those tests closes
-the descriptor five times in a row to confirm that the retry recovers each time
-rather than looping.
+- **Concurrent reads.** Reads on a stale descriptor all fail, but at different
+  moments, so a read closes the descriptor only if it is still the one held.
+  Otherwise each later failure would close the descriptor the first one
+  reopened, failing every read still using it on its only retry.
+- **Cancelled reads.** `LocalFile` does not retry a read cancelled through its
+  `AbortSignal`, because a cancellation does not mean the descriptor is
+  unhealthy, and a retry would reopen and read again before throwing anyway.
 
-## Why the descriptor is released again after an idle period
+A local disk will not produce these failures, so `test/localFileFd.test.ts`
+mocks `fs/promises` to close a held descriptor behind the object's back, or to
+fail its reads one by one. One test closes the descriptor five times in a row to
+confirm that the retry recovers each time rather than looping.
 
-Keeping the descriptor open for the lifetime of the object looks like the
-obvious next step, and it is wrong for two reasons, neither about speed.
+## Why the descriptor is released after an idle period
 
-First, consumers do not close filehandles. JBrowse opens one per track file and
-never calls `close()` on any of them, which is understandable, because the
-interface reads like a value rather than a resource you are meant to release.
-Whatever the default is, it has to be safe for a caller who never cleans up.
+Holding the descriptor for the life of the object would be as fast, but unsafe:
 
-Second, a descriptor that is never closed uses up a limited resource. The
-operating system caps open descriptors per process, so holding one per file
-object forever is a slow leak over a long browsing session. Node has also
-deprecated closing a `FileHandle` by garbage collection (DEP0137) and intends to
-make it an error, so a descriptor that only the garbage collector ever closes
-would become a crash in a future node version.
+- **Consumers do not close filehandles.** JBrowse opens one per track file and
+  never calls `close()` on any of them, which is understandable, because the
+  interface gives no sign that a handle holds a resource. The default has to be
+  safe for a caller who never cleans up.
+- **Descriptors are limited.** The operating system caps open descriptors per
+  process, so holding one per file object forever is a slow leak over a long
+  browsing session.
+- **Node deprecated closing a `FileHandle` by garbage collection** (DEP0137) and
+  intends to make it an error, so a descriptor that only the garbage collector
+  closes would become a crash in a future node version.
 
 The idle timeout bounds how long `LocalFile` keeps a descriptor by time rather
 than by trusting the caller. The timer restarts after every successful read, so
-it measures the time since the last read, not since the file was opened. Reads
-within a single query arrive milliseconds apart and never trigger it, while
-`LocalFile` closes the descriptor of a file that nothing has read for 30
+it measures the time since the last read, not since the file was opened.
+
+Reads within a single query arrive milliseconds apart and never trigger it,
+while `LocalFile` closes the descriptor of a file that nothing has read for 30
 seconds. A query's reads therefore keep the speedup, and a caller who never
 calls `close()` is still safe.
 
@@ -94,70 +96,72 @@ keep a node process alive.
 ### `unref` is not available everywhere
 
 `setTimeout` returns a `Timeout` object under node, but in a DOM context it
-returns an opaque number, and a number has no `unref` method. Calling it there
-throws `this.idleTimer.unref is not a function` from inside the read, and
-neither the message nor the stack mentions a timer.
+returns a number, which has no `unref` method. Calling it there throws
+`this.idleTimer.unref is not a function` from inside the read, and neither the
+message nor the stack mentions a timer.
 
 A browser build never reaches this code, because it replaces the class with the
-stub described below. The error appears in Electron's renderer process, and in
-anything else that resolves the node entry point while keeping the DOM's timers.
-There `fs/promises` is available, so `LocalFile` is the right class and every
-read works until `LocalFile` sets the timer. In JBrowse Desktop the bug showed
-up as a text search adapter failing with no indication that a timer was
-involved.
+stub described below.
+
+The error appears in Electron's renderer process, and in anything else that
+resolves the node entry point while keeping the DOM's timers. There,
+`fs/promises` works and every read succeeds until `LocalFile` sets the timer.
+
+In JBrowse Desktop the bug showed up as a text search adapter failing with no
+indication that a timer was involved.
 
 `LocalFile` therefore calls `unref` only after a predicate confirms at runtime
-that the method exists. When the predicate skips `unref`, the only cost is that
-the timer can hold a process open for `fdIdleTimeoutMs`, and a renderer has no
-process of its own to hold open. The test for the predicate replaces
-`globalThis.setTimeout` with the DOM signature and reads a file through it.
+that the method exists. When the predicate skips `unref`, the timer can keep a
+process running for `fdIdleTimeoutMs`. In a renderer there is no process for the
+timer to hold open.
 
 The predicate is a type guard rather than a `typeof` check, because `typeof`
 leaves the member typed as a bare `Function`, which the `no-unsafe-call` lint
-rule rejects.
+rule rejects. Its test replaces `globalThis.setTimeout` with the DOM signature
+and reads a file through it.
 
 ## Concurrent reads share one open, and closing is safe at any time
 
-An indexed reader issues its reads without awaiting between them, and six at
-once is quite ordinary. If each of those reads found no descriptor and opened
-one for itself, the file would be opened six times and five of those descriptors
-thrown away immediately. Instead, the first read stores its in-flight `open()`
-as a promise and the others await that same promise. `LocalFile` clears the
-promise once it settles, whether it resolved or rejected, so a failed open does
-not leave the object broken.
+An indexed reader issues its reads without awaiting between them, often six at
+once. If each found no descriptor and opened one, the file would be opened six
+times and five of those descriptors thrown away. Instead, the first read stores
+its in-flight `open()` as a promise and the others await that promise.
+
+`LocalFile` clears the promise once it settles, whether it resolved or rejected,
+so a failed open does not leave the object broken.
 
 `close()` closes the descriptor and returns. A later read opens the file again,
 so a consumer that closes too eagerly loses a little speed and nothing else.
 
-A `close()` that arrives while an `open()` is still in flight needs care.
-Dropping the reference is not enough, because the open would then settle and
-install its descriptor into an object nobody is going to call again, leaving the
-descriptor open for the life of the process. `close()` therefore waits for the
-pending open to settle and closes whatever it produced. `close()` ignores errors
-from closing the descriptor, because an `EBADF` from a network filesystem means
-the descriptor is already gone, and `LocalFile` discards it either way.
+A `close()` that arrives while an `open()` is still in flight waits for the open
+to settle and closes whatever it produced. If `close()` only dropped the
+reference, the open would install its descriptor into an object nobody calls
+again, and the descriptor would stay open for the life of the process.
+
+`close()` ignores errors from closing the descriptor, because an `EBADF` from a
+network filesystem means the descriptor is already gone, and `LocalFile`
+discards it either way.
 
 `LocalFile` does not bound the number of open descriptors across instances, so a
-thousand files being read at the same time hold a thousand descriptors between
-them; lower `fdIdleTimeoutMs` or set `cacheFd: false` if that is your situation.
-`readFile()` and `stat()` work from the path rather than the open descriptor,
-which costs one path resolution on a call that either reads the whole file or
-none of it.
+thousand files read at the same time hold a thousand descriptors. If that is
+your situation, lower `fdIdleTimeoutMs` or set `cacheFd: false`.
+
+`readFile()` and `stat()` work from the path rather than the open descriptor.
+That adds one path resolution to a call that reads the whole file or none of it.
 
 ## In a browser build, the class becomes a stub
 
-Because `LocalFile` is the only thing here importing `fs/promises`, the package
-ships a `browser` export condition, and removing it breaks every consumer
-building with Vite:
+`LocalFile` is the only thing here importing `fs/promises`, so the package ships
+a `browser` export condition. Without it, every consumer building with Vite
+fails with:
 
 ```
 "open" is not exported by "__vite-browser-external"
 ```
 
-Vite, webpack and Rollup all resolve that condition when building for the
-browser, and it points at `esm/browser.js` or `dist/browser.js`, which is the
-same entry point with the real `LocalFile` left out and a stub that rejects
-every read put in its place.
+Vite, webpack and Rollup resolve that condition when building for the browser.
+It points at `esm/browser.js` or `dist/browser.js`, which is the same entry
+point with the real `LocalFile` replaced by a stub that rejects every read.
 
 ```json
 "exports": {
@@ -168,20 +172,26 @@ every read put in its place.
 ```
 
 `browser` comes first among those keys so that a bundler which supports the
-condition takes it, while node, which does not implement that condition at all,
-falls through to `import` or `require` and gets the real class.
+condition takes it. Node does not implement that condition, so it falls through
+to `import` or `require` and gets the real class.
 
-The stub is a typed class, not `undefined` or a class whose methods take `any`.
+The stub is a typed class, rather than `undefined` or a class whose methods take
+`any`.
+
 Every member has the full signature of the real one, including both `readFile`
 overloads, and the class declares `implements GenericFilehandle`, so a stub that
 no longer matches the interface fails to compile here instead of breaking inside
-somebody else's bundle. Code written against `LocalFile`, such as a JBrowse
-adapter that picks a filehandle by URI scheme, therefore still typechecks in a
-browser bundle. The constructor accepts its parameters, and any read or `stat()`
-rejects with an error naming the path
-(`LocalFile is unimplemented in the browser (/path/to/file)`). `close()`
-resolves, as the real one does when it holds nothing, so cleanup code that
-closes every handle it made does not fail.
+somebody else's bundle.
+
+Code written against `LocalFile`, such as a JBrowse adapter that picks a
+filehandle by URI scheme, therefore still typechecks in a browser bundle. At
+runtime:
+
+- The constructor accepts its parameters.
+- Any read or `stat()` rejects with an error naming the path
+  (`LocalFile is unimplemented in the browser (/path/to/file)`).
+- `close()` resolves, as the real one does when it holds nothing, so cleanup
+  code that closes every handle it made does not fail.
 
 JBrowse Desktop bypasses the `browser` condition with a hardcoded webpack alias
 to `dist/index.js`, so its renderer always gets the node build it wants. The
@@ -191,15 +201,17 @@ above matters there.
 ### Only `pnpm test:pack` can catch a broken export map
 
 `pnpm test` runs against `src/`, so it never sees the `exports` field, the build
-outputs, or the condition a bundler would resolve, and a missing build output or
-a flattened export map would ship without a single test failing.
+outputs, or the condition a bundler would resolve. A missing build output or a
+flattened export map would ship without a single test failing.
 
 `scripts/test-pack.sh`, run as `pnpm test:pack` and required by `preversion`,
 packs the real tarball, installs it into a scratch directory, and imports it as
-ESM, as CJS, and under `--conditions=browser`. The browser import checks that
-`LocalFile` is still exported as a constructor and that calling it rejects. The
-script is the repository's only test of the browser condition; without it, a
-broken condition would first fail in a consumer's build.
+ESM, as CJS, and under `--conditions=browser`.
+
+The browser import checks that `LocalFile` is still exported as a constructor
+and that calling it rejects. The script is the repository's only test of the
+browser condition; without it, a broken condition would first fail in a
+consumer's build.
 
 Anything new that imports `fs`, `path`, `os` or similar has to live behind the
 same split, real in `index.ts` and stubbed in `browser.ts`, or not exist at all.
