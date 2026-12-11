@@ -1,7 +1,6 @@
-/** Reports bytes downloaded for a single fetch; `total` from Content-Length. */
+/** Reports bytes downloaded for a single fetch; `total` comes from Content-Length */
 export type ProgressCallback = (bytesReceived: number, total?: number) => void
 
-// avoids needing to have @types/node as a dependency of the consuming code
 export type BufferEncoding =
   | 'ascii'
   | 'utf8'
@@ -27,12 +26,7 @@ export interface FilehandleOptions {
   overrides?: Omit<RequestInit, 'headers'>
   encoding?: BufferEncoding
   fetch?: Fetcher
-  /**
-   * Opt-in download-progress reporting. When set, the response body is streamed
-   * and this is called with the running byte count (and Content-Length total
-   * when available) as chunks arrive. Omitting it keeps the faster
-   * non-streaming read.
-   */
+  /** Opt-in download progress, which streams the body instead of reading it in one call */
   onProgress?: ProgressCallback
 }
 
@@ -44,28 +38,15 @@ export interface Stats {
   ino?: number
 }
 
-/** `readFile()` arguments for the byte-returning call. */
+/** `readFile()` arguments for the byte-returning call */
 export type ReadFileOptions = Omit<FilehandleOptions, 'encoding'>
 
-/** `readFile()` arguments for the string-returning call. */
+/** `readFile()` arguments for the string-returning call */
 export type ReadFileTextOptions =
   BufferEncoding | (ReadFileOptions & { encoding: BufferEncoding })
 
 export interface GenericFilehandle {
-  /**
-   * Where this handle's bytes come from — a URL for a remote file, a path for a
-   * local one — or undefined when there is no such thing.
-   *
-   * Optional because "undefined" is a real answer and not a gap: a
-   * {@link BlobFile} wraps bytes handed to the page, which have no address
-   * anyone could go and look at. A caller showing a slow or stuck read to a
-   * human wants exactly this distinction, and gets it without having to know
-   * which implementation it is holding.
-   *
-   * It is what the handle was constructed with, so a relative URL stays
-   * relative and a presigned URL keeps its query string. A caller putting one on
-   * screen is the one that has to resolve or redact it.
-   */
+  /** The URL or path the handle was constructed with, or undefined for a {@link BlobFile} */
   readonly source?: string
 
   read(

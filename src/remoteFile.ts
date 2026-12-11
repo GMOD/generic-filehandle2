@@ -18,12 +18,6 @@ import type {
   Stats,
 } from './filehandle.ts'
 
-// header names are case-insensitive but object keys are not, so a caller's
-// `Range` and the `range` a ranged GET adds are two keys — and fetch folds them
-// into one comma-joined multi-range request, whose multipart/byteranges body we
-// would hand back as file bytes. The same folding joins a constructor's
-// `Authorization` to a per-call `authorization`. A later source wins, however
-// either one spelled the name.
 function mergeHeaders(...sources: (Record<string, string> | undefined)[]) {
   const merged = new Map<string, [string, string]>()
   for (const source of sources) {
@@ -34,8 +28,6 @@ function mergeHeaders(...sources: (Record<string, string> | undefined)[]) {
   return Object.fromEntries(merged.values())
 }
 
-// A custom fetch may return a Response-like whose body has no cancel(); a type
-// predicate rather than a cast keeps the call checked, as in localFile.ts
 function isCancelable(body: unknown): body is { cancel: () => Promise<void> } {
   return (
     typeof body === 'object' &&
@@ -45,7 +37,6 @@ function isCancelable(body: unknown): body is { cancel: () => Promise<void> } {
   )
 }
 
-// under node, a body nobody reads holds its connection until it is collected
 function discardBody(res: Response) {
   const body: unknown = res.body
   if (isCancelable(body)) {
@@ -53,8 +44,6 @@ function discardBody(res: Response) {
   }
 }
 
-// fetch reports a request that got no response as a bare TypeError naming no
-// URL. Matched by name, since a custom fetch can throw one from another realm.
 function isNetworkFailure(e: unknown) {
   return (
     typeof e === 'object' && e !== null && 'name' in e && e.name === 'TypeError'
@@ -64,7 +53,7 @@ function isNetworkFailure(e: unknown) {
 export default class RemoteFile implements GenericFilehandle {
   protected url: string
 
-  /** the URL this handle fetches — see {@link GenericFilehandle.source} */
+  /** The URL this handle fetches */
   public get source() {
     return this.url
   }
@@ -90,19 +79,11 @@ export default class RemoteFile implements GenericFilehandle {
     opts: FilehandleOptions,
     extraHeaders?: Record<string, string>,
   ): RequestInit {
-    // a per-call signal beats the constructor's, which beats one supplied via
-    // overrides; omit the key entirely when there is none, so we don't write
-    // `signal: undefined` over an overrides-supplied signal
     const signal = opts.signal ?? this.baseSignal
     return {
-      // defaults first: `overrides` is documented as extra fetch params, so a
-      // caller passing e.g. mode/redirect/method has to be able to win
       method: 'GET',
       redirect: 'follow',
       mode: 'cors',
-      // a heuristically fresh copy of a since-replaced file would otherwise be
-      // served with no request, pairing an old index with new data or the
-      // reverse; revalidating costs a 304 and no body
       cache: 'no-cache',
       ...this.baseOverrides,
       ...opts.overrides,
@@ -117,9 +98,6 @@ export default class RemoteFile implements GenericFilehandle {
   ): Promise<Response> {
     const first = await this.fetchWorkingAroundCorsCache(input, init)
     if (this.mayBeStaleIfRange(first, init)) {
-      // a browser extending a cached partial copy of a since-replaced file
-      // sends If-Range with the old validator, which the server answers with
-      // the whole new file (RFC 9110 13.1.5)
       discardBody(first)
       const again = await this.fetchWorkingAroundCorsCache(input, {
         ...init,
@@ -154,10 +132,6 @@ export default class RemoteFile implements GenericFilehandle {
       return await this.fetchImplementation(input, init)
     } catch (e) {
       if (`${e}`.includes('Failed to fetch')) {
-        // refetch to help work around a chrome bug (discussed in
-        // generic-filehandle issue #72) in which the chrome cache returns a
-        // CORS error for content in its cache.  see also
-        // https://github.com/GMOD/jbrowse-components/pull/1511
         console.warn(
           `generic-filehandle: refetching ${url} to attempt to work around chrome CORS header caching bug`,
         )
@@ -186,22 +160,7 @@ export default class RemoteFile implements GenericFilehandle {
       : this.fetchBytes(length, position, opts)
   }
 
-  /**
-   * The bytes for one byte range — the seam a subclass that can serve those
-   * bytes some other way overrides.
-   *
-   * The alternative is overriding {@link fetch}, and for a subclass holding a
-   * byte cache that is the wrong altitude: it has bytes, so it has to wrap them
-   * in a `Response` that `read` immediately unwraps again. Both halves copy.
-   * Measured against JBrowse's `RemoteFileWithRangeCache` on a fully warm cache
-   * with no network at all, that round trip was **69-77% of the entire read** —
-   * 6.15ms vs 1.90ms for 16MB, and the same ratio down to 256KB.
-   *
-   * So: override this to serve bytes, override {@link fetch} to change how
-   * requests are made. Overriding neither leaves the ranged GET below, and the
-   * default implementation still goes through `this.fetch`, so a subclass that
-   * only wraps `fetch` keeps working untouched.
-   */
+  /** The bytes for one range. Override to serve bytes some other way, such as from a cache; see docs/api.md */
   protected async fetchBytes(
     length: number,
     position: number,
@@ -214,10 +173,6 @@ export default class RemoteFile implements GenericFilehandle {
       }),
     )
 
-    // HTTP 416 Range Not Satisfiable: the requested range starts past EOF.
-    // Translate to an empty read so callers can detect EOF via short/empty
-    // returns instead of needing a separate size oracle (stat) to stay clear of
-    // the end of the file.
     if (res.status === 416) {
       discardBody(res)
       return new Uint8Array(0)
@@ -226,7 +181,6 @@ export default class RemoteFile implements GenericFilehandle {
     this.checkOk(res)
 
     if ((res.status === 200 && position === 0) || res.status === 206) {
-      // try to parse out the size of the remote file
       const size = parseContentRangeSize(res.headers.get('content-range'))
       if (size !== undefined) {
         this._stat = { size }
@@ -235,15 +189,9 @@ export default class RemoteFile implements GenericFilehandle {
       const resData = opts.onProgress
         ? await toBytesWithProgress(res, opts.onProgress)
         : await toBytes(res)
-      // server didn't honor the range request and returned the full file —
-      // the body length is the actual file size
       if (!this._stat && res.status === 200) {
         this._stat = { size: resData.byteLength }
       }
-      // the server over-delivered (it ignored our range header and sent the
-      // whole file). copy out the requested slice rather than returning a
-      // subarray view, which would pin the entire body in memory for as long
-      // as the caller holds those few bytes.
       return resData.byteLength <= length ? resData : resData.slice(0, length)
     }
 
@@ -273,20 +221,13 @@ export default class RemoteFile implements GenericFilehandle {
     const res = await this.fetch(this.url, this.buildRequest(opts))
     this.checkOk(res)
     const body = await this.readFileBody(res, encoding, opts.onProgress)
-    // a 200 means we hold the entire file, so its length is the file size —
-    // record it so a subsequent stat() doesn't need another request. a 206
-    // (caller supplied their own range header) tells us nothing.
     if (res.status === 200 && typeof body !== 'string') {
       this._stat = { size: body.byteLength }
     }
     return body
   }
 
-  /**
-   * Reads the body of a whole-file response. A subclass overrides it to learn
-   * when that body starts and ends, which `fetch` cannot tell it: `fetch`
-   * returns at the headers.
-   */
+  /** Reads a whole-file response's body. Override to run code when the body starts and ends */
   protected readFileBody(
     res: Response,
     encoding: BufferEncoding | undefined,
@@ -297,15 +238,11 @@ export default class RemoteFile implements GenericFilehandle {
 
   public async stat(): Promise<Stats> {
     if (!this._stat) {
-      // share one probe between concurrent stat() callers instead of each
-      // firing its own request; cleared afterwards so a failed probe retries
       this.statProbe ??= this.read(10, 0).finally(() => {
         this.statProbe = undefined
       })
       await this.statProbe
     }
-    // Content-Range may not be exposed due to CORS — return size 0 rather
-    // than crashing so callers can degrade gracefully.
     return this._stat ?? { size: 0 }
   }
 

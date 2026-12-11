@@ -1,4 +1,3 @@
-// Browser-specific exports that exclude Node.js-only modules
 import type {
   FilehandleOptions,
   GenericFilehandle,
@@ -13,27 +12,11 @@ export type { LocalFileOptions } from './localFile.ts'
 export { default as BlobFile } from './blobFile.ts'
 export { default as RemoteFile } from './remoteFile.ts'
 
-/**
- * Stub standing in for the Node.js LocalFile in browser builds. Every member
- * carries the same signature as the real one — otherwise code written against
- * the node class fails to compile in any bundle that resolves the `browser`
- * export condition, which is the one thing this stub exists to prevent.
- * `implements GenericFilehandle` keeps drift from the interface a compile
- * error rather than a runtime one.
- *
- * The parameters go unread: every read rejects. They are here to be typed, so
- * a bundle only discovers that a local file is unavailable in the browser at
- * the point it actually tries to read one. `close()` resolves, as the real one
- * does whenever nothing is held, so cleanup that closes every handle it made
- * does not fail.
- */
+/** Stub for the node `LocalFile` in browser builds: reads reject, and `close()` resolves */
 export class LocalFile implements GenericFilehandle {
-  /** the path this stub was handed — see {@link GenericFilehandle.source} */
+  /** The path this stub was handed */
   public readonly source: string
 
-  // takes the options argument too, for the same reason it takes `source`: a
-  // bundle resolving the `browser` condition must still typecheck a call
-  // written against the node class, options and all
   public constructor(source: string, _opts: LocalFileOptions = {}) {
     this.source = source
   }
