@@ -4,8 +4,16 @@ import type {
   ProgressCallback,
 } from './filehandle.ts'
 
-export function isByteOffset(n: number) {
+function isByteOffset(n: number) {
   return Number.isSafeInteger(n) && n >= 0
+}
+
+export function assertByteRange(length: number, position: number) {
+  if (!isByteOffset(length) || !isByteOffset(position)) {
+    throw new TypeError(
+      `read() called with an invalid length or position (length=${length}, position=${position}). The index file may be corrupt.`,
+    )
+  }
 }
 
 // Response.bytes() / Blob.bytes() is widely available but not yet in all

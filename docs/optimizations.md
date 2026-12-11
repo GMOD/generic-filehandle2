@@ -26,10 +26,12 @@ end of a file without ever learning its size, which over the network would cost
 a `stat()` round trip. Indexed readers rely on this to read past a block
 boundary.
 
-`RemoteFile` rejects a length or position that is negative, fractional or `NaN`.
-A corrupt index produces `NaN` through ordinary arithmetic. Without the check,
-the `NaN` would reach the server as a range header the server can only reject,
-and the error would appear a long way from the actual bug.
+Every filehandle rejects a length or position that is negative, fractional or
+`NaN`. A corrupt index produces these through ordinary arithmetic, and without
+the check each source mishandles them differently: a server rejects the range
+header, `Blob.slice()` counts a negative offset from the end, and Node reads a
+position of -1 from the current file offset. Each of those either returns the
+wrong bytes or fails a long way from the actual bug.
 
 ### A server that sends too much does not keep its body alive
 

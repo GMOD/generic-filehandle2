@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { testLocalFile, toString } from './helpers.ts'
+import { invalidByteRanges, testLocalFile, toString } from './helpers.ts'
 
 test('reads file', async () => {
   const b = await testLocalFile().readFile()
@@ -19,6 +19,14 @@ test('zero read', async () => {
   const buf = await testLocalFile().read(0, 0)
   expect(toString(buf)).toEqual('')
 })
+test.each(invalidByteRanges)(
+  'rejects an invalid length %s or position %s',
+  async (length, position) => {
+    await expect(testLocalFile().read(length, position)).rejects.toThrow(
+      /invalid length or position/,
+    )
+  },
+)
 test('reads local file clipped at the end', async () => {
   const buf = await testLocalFile().read(3, 6)
   expect(toString(buf).replace('\0', '')).toEqual('g\n')

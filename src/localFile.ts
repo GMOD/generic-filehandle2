@@ -1,5 +1,7 @@
 import { open, readFile, stat } from 'fs/promises'
 
+import { assertByteRange } from './util.ts'
+
 import type {
   BufferEncoding,
   FilehandleOptions,
@@ -170,6 +172,7 @@ export default class LocalFile implements GenericFilehandle {
     position = 0,
     opts: FilehandleOptions = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
+    assertByteRange(length, position)
     if (length === 0) {
       return new Uint8Array(0)
     }

@@ -1,5 +1,5 @@
 import {
-  isByteOffset,
+  assertByteRange,
   parseContentRangeSize,
   readBody,
   splitReadFileOptions,
@@ -180,14 +180,7 @@ export default class RemoteFile implements GenericFilehandle {
     position: number,
     opts: FilehandleOptions = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
-    // NaN is the one that motivated this — a corrupt index yields it from
-    // ordinary arithmetic — but a fractional or negative byte offset is just as
-    // unsendable, and reaches the server as a range header it can only reject
-    if (!isByteOffset(length) || !isByteOffset(position)) {
-      throw new TypeError(
-        `read() called with an invalid length or position (length=${length}, position=${position}). The index file may be corrupt.`,
-      )
-    }
+    assertByteRange(length, position)
     return length === 0
       ? new Uint8Array(0)
       : this.fetchBytes(length, position, opts)

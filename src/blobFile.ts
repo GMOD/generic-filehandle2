@@ -1,5 +1,5 @@
 import {
-  isByteOffset,
+  assertByteRange,
   readBody,
   splitReadFileOptions,
   toBytes,
@@ -41,11 +41,7 @@ export default class BlobFile implements GenericFilehandle {
     position = 0,
     opts: FilehandleOptions = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
-    if (!isByteOffset(length) || !isByteOffset(position)) {
-      throw new TypeError(
-        `read() called with an invalid length or position (length=${length}, position=${position}).`,
-      )
-    }
+    assertByteRange(length, position)
     // short-circuit a read of 0 bytes here, because browsers actually sometimes
     // crash if you try to read 0 bytes from a local file!
     if (length === 0) {

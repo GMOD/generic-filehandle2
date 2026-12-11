@@ -22,6 +22,16 @@ export function testBlobFile(file = './data/test.txt') {
   return new BlobFile(new Blob([contents], { type: 'text/plain' }))
 }
 
+export const invalidByteRanges = [
+  [-3, 0],
+  [1, -1],
+  [1.5, 0],
+  [1, 0.5],
+  [1, Number.NaN],
+  [1, Number.POSITIVE_INFINITY],
+  [0, -1],
+]
+
 /** Maps the fake URLs the mock fetches use back onto test/data files. */
 export function fileForUrl(url: string) {
   return testLocalFile(url.replace('http://fakehost/', './data/'))

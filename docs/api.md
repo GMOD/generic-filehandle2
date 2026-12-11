@@ -40,9 +40,8 @@ worker and decode it with `TextDecoder`.
 - Reading past the end of the file returns whatever bytes were left, and reading
   entirely past it returns an empty array, rather than throwing.
 - A length of zero returns an empty array without touching the source.
-
-`RemoteFile` and `BlobFile` throw a `TypeError` when the length or position is
-not a non-negative safe integer. The error reports both arguments.
+- A length or position that is not a non-negative safe integer throws a
+  `TypeError` naming both, rather than being rounded or read from the end.
 
 [optimizations.md](optimizations.md#reads) explains what each of those is for.
 

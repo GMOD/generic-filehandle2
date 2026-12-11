@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { testBlobFile, toString } from './helpers.ts'
+import { invalidByteRanges, testBlobFile, toString } from './helpers.ts'
 
 test('reads whole file', async () => {
   const fileContents = await testBlobFile().readFile()
@@ -36,19 +36,14 @@ test('reads file part clipped at end', async () => {
   const buf = await testBlobFile().read(3, 6)
   expect(toString(buf)).toEqual('g\n')
 })
-test.each([
-  [-3, 0],
-  [1, -2],
-  [1.5, 0],
-  [1, 0.5],
-  [1, Number.NaN],
-  [1, Number.POSITIVE_INFINITY],
-  [0, -1],
-])('rejects an invalid length %s or position %s', async (length, position) => {
-  await expect(testBlobFile().read(length, position)).rejects.toThrow(
-    /invalid length or position/,
-  )
-})
+test.each(invalidByteRanges)(
+  'rejects an invalid length %s or position %s',
+  async (length, position) => {
+    await expect(testBlobFile().read(length, position)).rejects.toThrow(
+      /invalid length or position/,
+    )
+  },
+)
 test('gets stat', async () => {
   const s = await testBlobFile().stat()
   expect(s.size).toEqual(8)
