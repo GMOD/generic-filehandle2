@@ -28,10 +28,8 @@ export async function readBody(
   encoding: BufferEncoding | undefined,
   onProgress?: ProgressCallback,
 ): Promise<Uint8Array<ArrayBuffer> | string> {
-  if (encoding === 'utf8' || encoding === 'utf-8') {
+  if (encoding) {
     return src.text()
-  } else if (encoding) {
-    throw new Error(`unsupported encoding: ${encoding}`)
   }
   return onProgress && 'body' in src
     ? toBytesWithProgress(src, onProgress)
@@ -41,9 +39,12 @@ export async function readBody(
 export function splitReadFileOptions(
   options: FilehandleOptions | BufferEncoding | undefined,
 ): { encoding?: BufferEncoding; opts: FilehandleOptions } {
-  return typeof options === 'string'
-    ? { encoding: options, opts: {} }
-    : { encoding: options?.encoding, opts: options ?? {} }
+  const opts = typeof options === 'string' ? { encoding: options } : options
+  const encoding = opts?.encoding
+  if (encoding && encoding !== 'utf8' && encoding !== 'utf-8') {
+    throw new Error(`unsupported encoding: ${encoding}`)
+  }
+  return { encoding, opts: opts ?? {} }
 }
 
 export function parseContentRangeSize(

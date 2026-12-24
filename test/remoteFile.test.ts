@@ -57,6 +57,14 @@ test('reads file with encoding', async () => {
   )
 })
 
+test('an unsupported encoding is refused without a request', async () => {
+  const f = new RemoteFile('http://fakehost/test.txt', { fetch: mockFetch })
+  await expect(f.readFile('latin1')).rejects.toThrow(
+    'unsupported encoding: latin1',
+  )
+  expect(mockFetch).not.toHaveBeenCalled()
+})
+
 test('reads remote partially', async () => {
   mockFetch = rangeMockFetch()
   const f = new RemoteFile('http://fakehost/test.txt', { fetch: mockFetch })
