@@ -243,6 +243,14 @@ test('fdIdleTimeoutMs: 0 holds the descriptor until close', async () => {
   expect(held()).toHaveLength(0)
 })
 
+test('an fdIdleTimeoutMs past what setTimeout holds is not taken for 1ms', async () => {
+  const file = new LocalFile(FIXTURE, { fdIdleTimeoutMs: Infinity })
+  await file.read(3, 0)
+  await new Promise(r => setTimeout(r, 50))
+  expect(held()).toHaveLength(1)
+  await file.close()
+})
+
 // Electron's renderer, and anything else that resolves the node entry while
 // keeping DOM timers: `fs/promises` is real so this is the right class, but
 // `setTimeout` returns a number, which has no `unref`. Reaching for it threw
