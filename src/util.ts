@@ -54,6 +54,28 @@ export function parseContentRangeSize(
   return size === undefined ? undefined : parseInt(size, 10)
 }
 
+/**
+ * Whether a 206's Content-Range describes other bytes than the range asked
+ * for, short of it only where the file ends. A header that is hidden by CORS,
+ * or that does not parse, says nothing either way.
+ */
+export function answersAnotherRange(
+  contentRange: string | null,
+  length: number,
+  position: number,
+) {
+  const match = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(contentRange ?? '')
+  if (!match) {
+    return false
+  }
+  const [, start, end, size] = match
+  return (
+    Number(start) !== position ||
+    (size !== '*' &&
+      Number(end) < Math.min(position + length, Number(size)) - 1)
+  )
+}
+
 export function parseContentLength(res: Response): number | undefined {
   const header = res.headers.get('content-length')
   const parsed = header === null ? Number.NaN : Number(header)

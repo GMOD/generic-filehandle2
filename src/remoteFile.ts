@@ -1,4 +1,5 @@
 import {
+  answersAnotherRange,
   assertByteRange,
   parseContentRangeSize,
   readBody,
@@ -181,7 +182,17 @@ export default class RemoteFile implements GenericFilehandle {
     this.checkOk(res)
 
     if ((res.status === 200 && position === 0) || res.status === 206) {
-      const size = parseContentRangeSize(res.headers.get('content-range'))
+      const contentRange = res.headers.get('content-range')
+      if (
+        res.status === 206 &&
+        answersAnotherRange(contentRange, length, position)
+      ) {
+        discardBody(res)
+        throw new Error(
+          `${this.url} answered "${contentRange}" to a request for bytes ${position}-${position + length - 1}`,
+        )
+      }
+      const size = parseContentRangeSize(contentRange)
       if (size !== undefined) {
         this._stat = { size }
       }
