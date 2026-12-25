@@ -28,9 +28,6 @@ function isUnrefable(timer: unknown): timer is { unref: () => void } {
   )
 }
 
-/** Past this, setTimeout fires after 1ms */
-const MAX_TIMEOUT_MS = 2 ** 31 - 1
-
 function closeQuietly(fh: FileHandle) {
   return fh.close().catch(() => undefined)
 }
@@ -58,10 +55,7 @@ export default class LocalFile implements GenericFilehandle {
   public constructor(source: string, opts: LocalFileOptions = {}) {
     this.filename = source
     this.cacheFd = opts.cacheFd ?? true
-    this.fdIdleTimeoutMs = Math.min(
-      opts.fdIdleTimeoutMs ?? 30_000,
-      MAX_TIMEOUT_MS,
-    )
+    this.fdIdleTimeoutMs = opts.fdIdleTimeoutMs ?? 30_000
   }
 
   private touch() {
