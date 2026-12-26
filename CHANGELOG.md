@@ -1,3 +1,19 @@
+## [2.7.4](https://github.com/GMOD/generic-filehandle2/compare/v2.7.3...v2.7.4) (2026-12-26)
+
+### Bug Fixes
+
+- A LocalFile fdIdleTimeoutMs past 2^31-1 is no longer a 1ms timeout ([16d5d24](https://github.com/GMOD/generic-filehandle2/commit/16d5d2411e25b57bd7bf81e7d01fb93ee319e6f1))
+- ReadFile() refuses an unsupported encoding before making the request ([28565be](https://github.com/GMOD/generic-filehandle2/commit/28565be1266a97594a3932e6786ab75c93de7915))
+- RemoteFile rejects a 206 for a range other than the one it asked for ([22eb2f6](https://github.com/GMOD/generic-filehandle2/commit/22eb2f671dfd1fdd04ddef3cb427a2f20e236476))
+
+### Documentation
+
+- Npm trust needs --allow-publish and npm 11.15 ([715ba12](https://github.com/GMOD/generic-filehandle2/commit/715ba12db4447ce60cf4f57eec014415f7b5d073))
+
+### Reverts
+
+- FdIdleTimeoutMs is passed to setTimeout as given ([a54b9ad](https://github.com/GMOD/generic-filehandle2/commit/a54b9adc8217f8b9e0b3d38766a52ab615627780))
+
 ## [2.7.3](https://github.com/GMOD/generic-filehandle2/compare/v2.7.2...v2.7.3) (2026-12-11)
 
 ### Bug Fixes
