@@ -67,6 +67,7 @@ function inDocs(name: string) {
 test.each([
   ['src/filehandle.ts', 'GenericFilehandle'],
   ['src/filehandle.ts', 'FilehandleOptions'],
+  ['src/filehandle.ts', 'RemoteFileOptions'],
   ['src/filehandle.ts', 'Stats'],
   ['src/localFile.ts', 'LocalFile'],
   ['src/localFile.ts', 'LocalFileOptions'],

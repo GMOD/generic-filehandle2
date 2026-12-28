@@ -25,9 +25,22 @@ export interface FilehandleOptions {
   headers?: Record<string, string>
   overrides?: Omit<RequestInit, 'headers'>
   encoding?: BufferEncoding
+  /** @deprecated Has an effect only in the `RemoteFile` constructor, whose options are {@link RemoteFileOptions} */
   fetch?: Fetcher
   /** Opt-in download progress, which streams the body instead of reading it in one call */
   onProgress?: ProgressCallback
+}
+
+/** `read()` options */
+export type ReadOptions = Omit<FilehandleOptions, 'fetch'>
+
+/** Second argument of the `RemoteFile` constructor */
+export interface RemoteFileOptions extends Pick<
+  FilehandleOptions,
+  'signal' | 'headers' | 'overrides'
+> {
+  /** Makes every request, in place of `globalThis.fetch` */
+  fetch?: Fetcher
 }
 
 export interface Stats {
@@ -39,7 +52,7 @@ export interface Stats {
 }
 
 /** `readFile()` arguments for the byte-returning call */
-export type ReadFileOptions = Omit<FilehandleOptions, 'encoding'>
+export type ReadFileOptions = Omit<ReadOptions, 'encoding'>
 
 /** `readFile()` arguments for the string-returning call */
 export type ReadFileTextOptions =
@@ -52,7 +65,7 @@ export interface GenericFilehandle {
   read(
     length: number,
     position: number,
-    opts?: FilehandleOptions,
+    opts?: ReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>>
 
   readFile(options?: ReadFileOptions): Promise<Uint8Array<ArrayBuffer>>

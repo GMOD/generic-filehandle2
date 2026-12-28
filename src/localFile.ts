@@ -4,10 +4,10 @@ import { assertByteRange } from './util.ts'
 
 import type {
   BufferEncoding,
-  FilehandleOptions,
   GenericFilehandle,
   ReadFileOptions,
   ReadFileTextOptions,
+  ReadOptions,
   Stats,
 } from './filehandle.ts'
 import type { FileHandle } from 'fs/promises'
@@ -107,7 +107,7 @@ export default class LocalFile implements GenericFilehandle {
   public async read(
     length: number,
     position = 0,
-    opts: FilehandleOptions = {},
+    opts: ReadOptions = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
     assertByteRange(length, position)
     if (length === 0) {
@@ -138,7 +138,7 @@ export default class LocalFile implements GenericFilehandle {
     fh: FileHandle,
     length: number,
     position: number,
-    opts: FilehandleOptions,
+    opts: ReadOptions,
   ) {
     const arr = new Uint8Array(length)
     const { bytesRead } = await fh.read(arr, 0, length, position)
@@ -149,7 +149,7 @@ export default class LocalFile implements GenericFilehandle {
   private async readWithOwnHandle(
     length: number,
     position: number,
-    opts: FilehandleOptions,
+    opts: ReadOptions,
   ) {
     let fd
     try {
@@ -167,7 +167,7 @@ export default class LocalFile implements GenericFilehandle {
   ): Promise<Uint8Array<ArrayBuffer>>
   public async readFile(options: ReadFileTextOptions): Promise<string>
   public async readFile(
-    options?: FilehandleOptions | BufferEncoding,
+    options?: ReadOptions | BufferEncoding,
   ): Promise<Uint8Array<ArrayBuffer> | string> {
     const body = await readFile(this.filename, options)
     return typeof body === 'string' ? body : toPlainBytes(body)

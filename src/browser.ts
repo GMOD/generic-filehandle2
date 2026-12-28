@@ -1,8 +1,8 @@
 import type {
-  FilehandleOptions,
   GenericFilehandle,
   ReadFileOptions,
   ReadFileTextOptions,
+  ReadOptions,
 } from './filehandle.ts'
 import type { LocalFileOptions } from './localFile.ts'
 
@@ -35,7 +35,7 @@ export class LocalFile implements GenericFilehandle {
   read(
     _length: number,
     _position?: number,
-    _opts?: FilehandleOptions,
+    _opts?: ReadOptions,
   ): Promise<never> {
     return this.unimplemented()
   }

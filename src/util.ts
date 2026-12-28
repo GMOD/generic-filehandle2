@@ -1,7 +1,7 @@
 import type {
   BufferEncoding,
-  FilehandleOptions,
   ProgressCallback,
+  ReadOptions,
 } from './filehandle.ts'
 
 function isByteOffset(n: number) {
@@ -37,8 +37,8 @@ export async function readBody(
 }
 
 export function splitReadFileOptions(
-  options: FilehandleOptions | BufferEncoding | undefined,
-): { encoding?: BufferEncoding; opts: FilehandleOptions } {
+  options: ReadOptions | BufferEncoding | undefined,
+): { encoding?: BufferEncoding; opts: ReadOptions } {
   const opts = typeof options === 'string' ? { encoding: options } : options
   const encoding = opts?.encoding
   if (encoding && encoding !== 'utf8' && encoding !== 'utf-8') {

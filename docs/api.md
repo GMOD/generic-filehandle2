@@ -14,7 +14,7 @@ interface GenericFilehandle {
   read(
     length: number,
     position: number,
-    opts?: FilehandleOptions,
+    opts?: ReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>>
   readFile(options?: ReadFileOptions): Promise<Uint8Array<ArrayBuffer>>
   readFile(options: ReadFileTextOptions): Promise<string>
@@ -112,22 +112,18 @@ or for redacting it before a person can read it.
 
 ## Options
 
-`FilehandleOptions` is the type of the options for `read`, `readFile` and the
-`RemoteFile` constructor. Everything other than `signal` and `encoding` applies
-to `RemoteFile` only. Two options are ignored in some of those places:
+`ReadOptions` is the type of the options for `read`, `ReadFileOptions` for
+`readFile`, and `RemoteFileOptions` for the `RemoteFile` constructor. Everything
+other than `signal` and `encoding` applies to `RemoteFile` only.
 
-- `fetch` works in the constructor. An individual call ignores it.
-- `onProgress` works in an individual call. The constructor ignores it, and so
-  does a `readFile` with an `encoding`.
-
-| option       | type                                      | notes                                                                                                            |
-| ------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `signal`     | `AbortSignal`                             | described below                                                                                                  |
-| `headers`    | `Record<string, string>`                  | merged into every request, except that a range header set by the library wins over a caller's                    |
-| `overrides`  | `Omit<RequestInit, 'headers'>`            | extra `fetch` parameters, applied over the `method`, `redirect`, `mode` and `cache` defaults set here            |
-| `encoding`   | `BufferEncoding`                          | `readFile` only                                                                                                  |
-| `fetch`      | `(input, init?) => Promise<Response>`     | defaults to `globalThis.fetch`, looked up at each request, and its response need not be the platform's own class |
-| `onProgress` | `(bytesReceived: number, total?) => void` | opt-in, and switches the read to a streaming path that reports at most one tick every 50ms                       |
+| option       | passed to          | type                                      | notes                                                                                                            |
+| ------------ | ------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `signal`     | both               | `AbortSignal`                             | described below                                                                                                  |
+| `headers`    | both               | `Record<string, string>`                  | merged into every request, except that a range header set by the library wins over a caller's                    |
+| `overrides`  | both               | `Omit<RequestInit, 'headers'>`            | extra `fetch` parameters, applied over the `method`, `redirect`, `mode` and `cache` defaults set here            |
+| `encoding`   | `readFile`         | `BufferEncoding`                          | returns a string; see [`readFile`](#readfileoptions)                                                             |
+| `fetch`      | constructor        | `(input, init?) => Promise<Response>`     | defaults to `globalThis.fetch`, looked up at each request, and its response need not be the platform's own class |
+| `onProgress` | `read`, `readFile` | `(bytesReceived: number, total?) => void` | opt-in, and switches the read to a streaming path that reports at most one tick every 50ms                       |
 
 A signal passed to an individual call takes precedence over one given to the
 constructor, which in turn takes precedence over one passed through `overrides`.
@@ -227,10 +223,15 @@ apply to whatever it returns.
 - `BufferEncoding` is declared in this package rather than imported from
   `@types/node`, so consuming code can typecheck a call to `readFile` without
   node's types installed.
-- `ReadFileOptions` is `FilehandleOptions` without `encoding`, for the overload
+- `FilehandleOptions` has every option in one type. Its `fetch` is deprecated,
+  because only the `RemoteFile` constructor uses it.
+- `ReadOptions` is `FilehandleOptions` without `fetch`.
+- `ReadFileOptions` is `ReadOptions` without `encoding`, for the overload
   returning bytes.
 - `ReadFileTextOptions` is either an encoding string or an options object with
   one, for the overload returning a string.
+- `RemoteFileOptions` types the second argument of the `RemoteFile` constructor:
+  `fetch`, `headers`, `overrides` and `signal`.
 - `LocalFileOptions` types the second argument of the `LocalFile` constructor,
   which holds `cacheFd` and `fdIdleTimeoutMs`.
 - `Stats` is what `stat()` resolves to. It declares `size`, and the optional

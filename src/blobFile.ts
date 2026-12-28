@@ -7,10 +7,10 @@ import {
 
 import type {
   BufferEncoding,
-  FilehandleOptions,
   GenericFilehandle,
   ReadFileOptions,
   ReadFileTextOptions,
+  ReadOptions,
   Stats,
 } from './filehandle.ts'
 
@@ -33,7 +33,7 @@ export default class BlobFile implements GenericFilehandle {
   public async read(
     length: number,
     position = 0,
-    opts: FilehandleOptions = {},
+    opts: ReadOptions = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
     assertByteRange(length, position)
     if (length === 0) {
@@ -51,7 +51,7 @@ export default class BlobFile implements GenericFilehandle {
   ): Promise<Uint8Array<ArrayBuffer>>
   public async readFile(options: ReadFileTextOptions): Promise<string>
   public async readFile(
-    options?: FilehandleOptions | BufferEncoding,
+    options?: ReadOptions | BufferEncoding,
   ): Promise<Uint8Array<ArrayBuffer> | string> {
     const { encoding, opts } = splitReadFileOptions(options)
     opts.signal?.throwIfAborted()

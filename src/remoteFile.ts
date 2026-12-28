@@ -11,11 +11,12 @@ import {
 import type {
   BufferEncoding,
   Fetcher,
-  FilehandleOptions,
   GenericFilehandle,
   ProgressCallback,
   ReadFileOptions,
   ReadFileTextOptions,
+  ReadOptions,
+  RemoteFileOptions,
   Stats,
 } from './filehandle.ts'
 
@@ -67,7 +68,7 @@ export default class RemoteFile implements GenericFilehandle {
   private baseSignal?: AbortSignal
   private rangesIgnored = false
 
-  public constructor(source: string, opts: FilehandleOptions = {}) {
+  public constructor(source: string, opts: RemoteFileOptions = {}) {
     this.url = source
     this.baseHeaders = opts.headers ?? {}
     this.baseOverrides = opts.overrides ?? {}
@@ -77,7 +78,7 @@ export default class RemoteFile implements GenericFilehandle {
   }
 
   protected buildRequest(
-    opts: FilehandleOptions,
+    opts: ReadOptions,
     extraHeaders?: Record<string, string>,
   ): RequestInit {
     const signal = opts.signal ?? this.baseSignal
@@ -153,7 +154,7 @@ export default class RemoteFile implements GenericFilehandle {
   public async read(
     length: number,
     position: number,
-    opts: FilehandleOptions = {},
+    opts: ReadOptions = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
     assertByteRange(length, position)
     return length === 0
@@ -165,7 +166,7 @@ export default class RemoteFile implements GenericFilehandle {
   protected async fetchBytes(
     length: number,
     position: number,
-    opts: FilehandleOptions,
+    opts: ReadOptions,
   ): Promise<Uint8Array<ArrayBuffer>> {
     const res = await this.fetch(
       this.url,
@@ -226,7 +227,7 @@ export default class RemoteFile implements GenericFilehandle {
   ): Promise<Uint8Array<ArrayBuffer>>
   public async readFile(options: ReadFileTextOptions): Promise<string>
   public async readFile(
-    options?: FilehandleOptions | BufferEncoding,
+    options?: ReadOptions | BufferEncoding,
   ): Promise<Uint8Array<ArrayBuffer> | string> {
     const { encoding, opts } = splitReadFileOptions(options)
     const res = await this.fetch(this.url, this.buildRequest(opts))
