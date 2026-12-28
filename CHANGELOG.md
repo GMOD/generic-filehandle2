@@ -1,3 +1,17 @@
+## [2.8.0](https://github.com/GMOD/generic-filehandle2/compare/v2.7.4...v2.8.0) (2026-12-28)
+
+### Bug Fixes
+
+- ReadFile reports onProgress when it decodes text, and progress accepts a body with no getReader ([7af7fd9](https://github.com/GMOD/generic-filehandle2/commit/7af7fd92cd0345bf9c79443a4527d89bb2641166))
+
+### Documentation
+
+- Restructure the README and document ignored options, wrong ranges and replaced files ([52584cf](https://github.com/GMOD/generic-filehandle2/commit/52584cf3aa8eac9dc5b43e172c131ef7f93c260b))
+
+### Features
+
+- A fetch passed to read() or readFile() is a type error, since it was ignored ([fec0299](https://github.com/GMOD/generic-filehandle2/commit/fec02992900dfb7dae95d0ae85a8ce564ff3a361))
+
 ## [2.7.4](https://github.com/GMOD/generic-filehandle2/compare/v2.7.3...v2.7.4) (2026-12-26)
 
 ### Bug Fixes
