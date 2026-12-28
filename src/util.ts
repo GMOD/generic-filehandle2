@@ -28,12 +28,11 @@ export async function readBody(
   encoding: BufferEncoding | undefined,
   onProgress?: ProgressCallback,
 ): Promise<Uint8Array<ArrayBuffer> | string> {
-  if (encoding) {
-    return src.text()
+  if (onProgress && 'body' in src) {
+    const bytes = await toBytesWithProgress(src, onProgress)
+    return encoding ? new TextDecoder().decode(bytes) : bytes
   }
-  return onProgress && 'body' in src
-    ? toBytesWithProgress(src, onProgress)
-    : toBytes(src)
+  return encoding ? src.text() : toBytes(src)
 }
 
 export function splitReadFileOptions(
@@ -84,13 +83,20 @@ export function parseContentLength(res: Response): number | undefined {
 
 const PROGRESS_THROTTLE_MS = 50
 
+/** False for the node stream that node-fetch and similar give as a body */
+function isReadableStream(
+  body: unknown,
+): body is ReadableStream<Uint8Array<ArrayBuffer>> {
+  return typeof body === 'object' && body !== null && 'getReader' in body
+}
+
 export async function toBytesWithProgress(
   res: Response,
   onProgress: ProgressCallback,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const total = parseContentLength(res)
-  const body = res.body
-  if (!body || total === undefined) {
+  const body: unknown = res.body
+  if (!isReadableStream(body) || total === undefined) {
     const bytes = await toBytes(res)
     onProgress(bytes.byteLength, total ?? bytes.byteLength)
     return bytes

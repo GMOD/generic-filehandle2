@@ -11,6 +11,8 @@ import {
   wholeFileMockFetch,
 } from './helpers.ts'
 
+import type { FilehandleOptions } from '../src/index.ts'
+
 // Mock implementation for fetch
 let mockFetch: (input: RequestInfo, init?: RequestInit) => Promise<Response>
 
@@ -362,4 +364,74 @@ test('a failed stat probe does not poison later stat calls', async () => {
   const f = new RemoteFile('http://fakehost/test.txt', { fetch: mockFetch })
   await expect(f.stat()).rejects.toThrow(/HTTP 500/)
   expect((await f.stat()).size).toEqual(6)
+})
+
+test('readFile reports progress when it decodes text', async () => {
+  // a BOM, and a chunk boundary inside the two-byte é, both of which
+  // Response.text() handles
+  const body = new TextEncoder().encode('\uFEFFcafé au lait')
+  const fetch = () =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(body.slice(0, 7))
+            controller.enqueue(body.slice(7))
+            controller.close()
+          },
+        }),
+        { headers: { 'content-length': `${body.length}` } },
+      ),
+    )
+  const ticks: [number, number | undefined][] = []
+  const f = new RemoteFile('http://fakehost/test.txt', { fetch })
+  const text = await f.readFile({
+    encoding: 'utf8',
+    onProgress: (received, total) => {
+      ticks.push([received, total])
+    },
+  })
+  expect(text).toBe('café au lait')
+  expect(ticks[0]).toEqual([0, body.length])
+  expect(ticks.at(-1)).toEqual([body.length, body.length])
+})
+
+test('readFile decodes text from a response whose body is not a web stream', async () => {
+  const bytes = new TextEncoder().encode('testing')
+  // what node-fetch returns: a node stream, which has no getReader
+  const foreign = {
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-length': '7' }),
+    body: { pipe: () => undefined },
+    arrayBuffer: () => Promise.resolve(bytes.buffer),
+  }
+  mockFetch = vi.fn().mockResolvedValue(foreign)
+  const received: number[] = []
+  const f = new RemoteFile('http://fakehost/test.txt', { fetch: mockFetch })
+  const text = await f.readFile({
+    encoding: 'utf8',
+    onProgress: n => {
+      received.push(n)
+    },
+  })
+  expect(text).toBe('testing')
+  expect(received).toEqual([7])
+})
+
+test('fetch and per-call options are typed only where they have an effect', async () => {
+  const fetch = () => Promise.resolve(new Response('abc'))
+  const f = new RemoteFile('http://fakehost/test.txt', { fetch })
+  // @ts-expect-error fetch belongs to the constructor
+  await f.read(1, 0, { fetch })
+  // @ts-expect-error fetch belongs to the constructor
+  await f.readFile({ fetch })
+  // the type a subclass may give its own constructor's options
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  const opts: FilehandleOptions = { fetch }
+  new RemoteFile('http://fakehost/test.txt', opts)
+  // @ts-expect-error onProgress belongs to a call
+  new RemoteFile('http://fakehost/test.txt', { onProgress: () => undefined })
+  // @ts-expect-error encoding belongs to a call
+  new RemoteFile('http://fakehost/test.txt', { encoding: 'utf8' })
 })
