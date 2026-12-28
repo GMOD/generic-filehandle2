@@ -75,11 +75,12 @@ Resolves to `{ size: number }`.
 - `BlobFile` reads `blob.size`.
 - `RemoteFile` has no direct request for the size, so it records the size from
   the responses to its reads, as described in
-  [optimizations.md](optimizations.md#stat-makes-at-most-one-small-request).
+  [optimizations.md](optimizations.md#stat-makes-one-small-request-or-none).
 
 When CORS hides the `Content-Range` header, `RemoteFile`'s `stat()` resolves to
 `{ size: 0 }` rather than throwing, so a caller that only wants to display a
-size still gets a result.
+size still gets a result. Each such `stat()` call sends another request, until a
+`readFile()` that returns bytes records the size.
 
 ## `close()`
 
@@ -111,9 +112,13 @@ or for redacting it before a person can read it.
 
 ## Options
 
-`FilehandleOptions` can be passed to any individual call, and to the
+`FilehandleOptions` is the type of the options for `read`, `readFile` and the
 `RemoteFile` constructor. Everything other than `signal` and `encoding` applies
-to `RemoteFile` only.
+to `RemoteFile` only. Two options are ignored in some of those places:
+
+- `fetch` works in the constructor. An individual call ignores it.
+- `onProgress` works in an individual call. The constructor ignores it, and so
+  does a `readFile` with an `encoding`.
 
 | option       | type                                      | notes                                                                                                            |
 | ------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -142,6 +147,14 @@ When a range request comes back as a 200 with the whole file, `RemoteFile` sends
 it once more with `cache: 'reload'`. A server answers that way to the stale
 `If-Range` a browser sends when it extends a cached partial copy of a replaced
 file (RFC 9110, section 13.1.5).
+
+If the second response is also a 200, the server does not support ranges. A read
+at position 0 returns the bytes it asked for from the start of the body, and a
+read at any other position throws.
+
+A read also throws on a 206 whose `Content-Range` describes other bytes than the
+range asked for. `RemoteFile` accepts a 206 whose `Content-Range` is missing or
+hidden by CORS, because it has nothing to compare.
 
 ## Constructor options
 

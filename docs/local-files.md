@@ -29,12 +29,12 @@ original implementation did.
 
 ## Recovering from a stale descriptor
 
-An open descriptor can stop working between reads:
+An open descriptor can go stale between reads:
 
 - On a Samba mount, the read fails with `EBADF`.
 - On NFS, it fails with `ESTALE`.
-- A writer that replaces the file leaves the descriptor pointing at the old
-  inode.
+- When a writer replaces the file, the descriptor still points at the old inode,
+  so a read succeeds and returns the old bytes.
 
 An open per read avoids all three, which is presumably why the original code
 opened the file every time. But opening per read doubles the time of every read
@@ -54,10 +54,16 @@ fails with `ENOENT` instead of retrying forever.
   `AbortSignal`, because a cancellation does not mean the descriptor is
   unhealthy, and a retry would reopen and read again before throwing anyway.
 
-A local disk will not produce these failures, so `test/localFileFd.test.ts`
-mocks `fs/promises` to close a held descriptor behind the object's back, or to
-fail its reads one by one. One test closes the descriptor five times in a row to
-confirm that the retry recovers each time rather than looping.
+The retry does not help with a replaced file, because the read does not fail.
+`LocalFile` returns the old bytes until the descriptor closes, and each read
+restarts the 30-second idle timer that closes it. A caller that expects the file
+to be replaced calls `close()` before reading again, or sets `cacheFd: false`.
+
+A local disk will not produce the `EBADF` and `ESTALE` failures, so
+`test/localFileFd.test.ts` mocks `fs/promises` to close a held descriptor behind
+the object's back, or to fail its reads one by one. One test closes the
+descriptor five times in a row to confirm that the retry recovers each time
+rather than looping.
 
 ## Why the descriptor is released after an idle period
 

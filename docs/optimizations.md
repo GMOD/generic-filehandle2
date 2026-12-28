@@ -63,7 +63,7 @@ underlying `.buffer` is longer than the view over them:
 
 ## Requests
 
-### `stat()` makes at most one small request
+### `stat()` makes one small request, or none
 
 An HTTP client learns a file's size only by asking for it. `HEAD`, the textbook
 way to ask, is unreliable because enough proxies and object stores mishandle it,
@@ -72,9 +72,12 @@ and CORS often hides its answer besides.
 `stat()` therefore issues a 10-byte ranged read instead and takes the total from
 the `Content-Range` header, which comes back in the form `bytes 0-9/1234`.
 
-`RemoteFile` also records the size from ordinary reads, on any 206 response and
-any 200 response to a read at position 0, so `stat()` makes no request for a
-reader that has already read anything.
+`RemoteFile` also records the size from ordinary reads, on any 206 response with
+a readable `Content-Range` and any 200 response to a read at position 0, so
+`stat()` usually makes no request for a reader that has already read anything.
+
+A server that ignores the range header answers the 10-byte read with the whole
+file, so `stat()` downloads the file to learn its size.
 
 `readFile()` records the size only from a 200 response. A 206 there means the
 caller supplied a range header of their own, and the length of that body is
